@@ -3,6 +3,8 @@
 Небольшая браузерная игра для курса AIDev. Исходный код создан для этого
 репозитория и распространяется по лицензии MIT.
 
+[Играть в браузере](https://asteroids-developers.github.io/asteroids/)
+
 ## Запуск
 
 Нужны Node.js 24 и npm. На Windows используйте WSL либо Node.js для Windows.
