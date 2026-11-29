@@ -11,7 +11,7 @@
 | Настройки клиента | .codex/config.toml | .claude/settings.json |
 | Политика команд | .codex/rules/publish.rules | permissions в settings.json |
 
-Skills verify-change и prepare-pr ссылаются на общие документы
+Skills verify-change, prepare-pr и review-pr ссылаются на общие документы
 в docs/workflows/. У каждого клиента есть нативный файл SKILL.md.
 Глобальные настройки, модели и авторизация остаются у пользователя.
 
@@ -20,7 +20,7 @@ Skills verify-change и prepare-pr ссылаются на общие докум
 Запустите выбранный агент из корня репозитория.
 В Codex разрешите загрузку проектной конфигурации, когда клиент спросит
 о доверии к проекту; непрочитанная конфигурация сама себя доверенной не делает.
-Откройте /skills и найдите verify-change и prepare-pr.
+Откройте /skills и найдите verify-change, prepare-pr и review-pr.
 В Claude Code проверьте /memory и вызовите /verify-change.
 В Codex вызовите $verify-change.
 
