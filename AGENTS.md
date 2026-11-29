@@ -30,6 +30,8 @@ Before editing src/game/, read src/game/AGENTS.md.
 - Only @KalininVD merges into main.
 - A review bypass may be used only for PRs authored by KalininVD and only
   when their merge is authorized. CI must pass for the exact PR revision.
+- For seminar PR descriptions and submitted reviews, follow prepare-pr and
+  review-pr respectively. Include the filled seminar block in the GitHub body.
 - Read CONTRIBUTING.md before publishing or resolving a merge conflict.
 
 ## Agent configuration
