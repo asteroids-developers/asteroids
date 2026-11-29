@@ -18,7 +18,7 @@ prefix_rule(
 prefix_rule(
     pattern = ["gh", "pr", "merge"],
     decision = "prompt",
-    justification = "Verify current CI and the owner's approval or authorized own-PR exception.",
+    justification = "Verify current CI and an eligible reviewer's approval or authorized own-PR exception.",
     match = ["gh pr merge 1 --squash"],
     not_match = ["gh pr list"],
 )

@@ -26,7 +26,8 @@ Before editing src/game/, read src/game/AGENTS.md.
 - main accepts changes through PRs with passing CI.
 - Commit, push and PR operations must be covered by the user's request.
   Do not ask again when the request already authorizes the operation.
-- Student PRs require current approval from @KalininVD.
+- Student PRs need one current approval from another contributor with write access.
+- Only @KalininVD merges into main.
 - A review bypass may be used only for PRs authored by KalininVD and only
   when their merge is authorized. CI must pass for the exact PR revision.
 - Read CONTRIBUTING.md before publishing or resolving a merge conflict.

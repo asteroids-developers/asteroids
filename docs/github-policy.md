@@ -1,14 +1,17 @@
 # Защита main
 
-Настройки репозитория используют два активных ruleset.
+Настройки репозитория используют три активных ruleset.
 
 | Правило | Требования | Исключения |
 |---|---|---|
 | [main-integrity](https://github.com/asteroids-developers/asteroids/rules/24071336) | PR, успешный `ci` от GitHub Actions, актуальная база, разрешённые обсуждения; запрет удаления и force push | Нет |
-| [main-review](https://github.com/asteroids-developers/asteroids/rules/24071338) | Одно одобрение, ревью владельца кода, сброс устаревшего одобрения | Только KalininVD, только при слиянии PR |
+| [main-review](https://github.com/asteroids-developers/asteroids/rules/24071338) | Одно актуальное одобрение участника с Write, сброс при изменении diff | Только KalininVD, только при слиянии PR |
+| [main-merge-owner](https://github.com/asteroids-developers/asteroids/rules/28343380) | Только KalininVD обновляет main через PR | KalininVD в режиме pull request |
 
-Владелец всех файлов задан в `.github/CODEOWNERS`: `* @KalininVD`.
-Студенческие PR требуют его актуального одобрения. Собственные PR
+CODEOWNERS запрашивает ревью у команды `seminar-reviewers`, когда PR готов
+к ревью. Для автоматического выбора двух студентов владелец команды включает
+в её настройках Code review → Auto assignment → 2 → Round robin.
+Собственные PR
 KalininVD можно сливать после успешного CI, используя персональное
 исключение только из правила ревью.
 

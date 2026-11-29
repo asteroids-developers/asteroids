@@ -6,23 +6,22 @@
 
 ## Начало работы
 
-Установите [GitHub CLI](https://cli.github.com/) и один раз выполните
-`gh auth login`. Приглашение в организацию не требуется: форк создаётся
-автоматически в вашем аккаунте.
-
-Из родительской папки будущего проекта:
+Примите приглашение в команду `seminar-reviewers`, установите Node.js 24
+и войдите в GitHub CLI через `gh auth login`. Создайте ветку для своей задачи.
+В примере замените `LOGIN` своим GitHub-логином, а `my-mission` — названием задачи.
 
 ```sh
-gh repo fork asteroids-developers/asteroids --clone --remote
+gh repo clone asteroids-developers/asteroids
 cd asteroids
-git fetch upstream
-git switch -c feat/my-mission upstream/main
+git fetch origin
+git switch -c seminar/LOGIN/my-mission origin/main
 npm ci
 ```
 
-`origin` указывает на ваш форк, `upstream` — на общий репозиторий.
-Если вы уже склонировали общий репозиторий, выполните в его корне
-`gh repo fork --remote`, затем создайте рабочую ветку от `upstream/main`.
+Если у вас уже есть клон, проверьте `git remote -v`. Для личного форка
+`origin` указывает на форк, а `upstream` — на общий репозиторий.
+Создать такой клон можно через `gh repo fork asteroids-developers/asteroids --clone --remote`.
+При работе из форка начинайте ветку от `upstream/main` после `git fetch upstream`.
 
 Перед коммитом посмотрите `git status` и `git diff`.
 Добавляйте конкретные файлы задачи; личные настройки и результаты запусков
@@ -33,7 +32,7 @@ npm run check
 git diff --check
 git add src/missions/presets/my-mission.json
 git commit -m "feat: add my mission"
-git push -u origin feat/my-mission
+git push -u origin HEAD
 ```
 
 После push откройте PR с базой `asteroids-developers/asteroids:main`:
@@ -47,25 +46,25 @@ gh pr create --repo asteroids-developers/asteroids --base main
 
 ## Ревью и слияние
 
-CI обязателен для всех PR. Для студенческих изменений нужно одобрение
-@KalininVD; одобрение одногруппника полезно, но не заменяет его.
-Новые изменения сбрасывают устаревшее одобрение.
+Каждый участник открывает один PR и проверяет два чужих. Переведите свой
+PR из Draft в Ready for review, когда готовы показать изменение. Если на
+занятии вам ещё не досталось двух PR, попросите преподавателя о назначении.
 
-Собственные PR KalininVD могут быть влиты с обходом требования ревью.
-Правила проекта разрешают этот обход только для его собственных PR.
-CI, актуальность ветки и разрешение обсуждений остаются обязательными.
-[Настройки защиты](docs/github-policy.md) описаны отдельно.
+Для слияния студенческого PR нужны зелёный CI и одно актуальное одобрение
+другого участника с правом Write. На замечание ответьте в той же ветке
+обсуждения, укажите коммит с исправлением и повторно запросите ревью у автора
+замечания. Сливает PR преподаватель. [Правила main](docs/github-policy.md).
 
 При первом PR из форка GitHub может ожидать разрешения преподавателя
 на запуск Actions. Проверьте сообщение в PR перед поиском ошибки в коде.
 
 ## Если возник конфликт
 
-Находясь в своей рабочей ветке:
+В своей рабочей ветке обновите базу. Для личного форка замените `origin` на `upstream` в двух командах ниже.
 
 ```sh
-git fetch upstream
-git merge upstream/main
+git fetch origin
+git merge origin/main
 git status
 ```
 
