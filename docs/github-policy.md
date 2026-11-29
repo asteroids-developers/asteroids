@@ -9,10 +9,9 @@
 | [main-merge-owner](https://github.com/asteroids-developers/asteroids/rules/28343380) | Только KalininVD обновляет main через PR | KalininVD в режиме pull request |
 
 CODEOWNERS запрашивает ревью у команды `seminar-reviewers`, когда PR готов
-к ревью. Для автоматического выбора двух студентов владелец команды включает
-в её настройках Code review → Auto assignment → 2 → Round robin.
-Собственные PR
-KalininVD можно сливать после успешного CI, используя персональное
+к ревью.
+
+Собственные PR KalininVD можно сливать после успешного CI, используя персональное
 исключение только из правила ревью.
 
 GitHub выдаёт право обхода пользователю, выполняющему слияние, а не автору PR.
