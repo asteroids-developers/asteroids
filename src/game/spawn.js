@@ -9,7 +9,7 @@ export function random(state) {
 }
 
 export function makeAsteroid(state, x, y, size) {
-  const direction = ['survival', 'dream-rally'].includes(state.settings.mode)
+  const direction = ['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode)
     ? Math.PI + (random(state) - 0.5) * 0.28
     : random(state) * Math.PI * 2;
   const speed = (30 + random(state) * 35) * state.settings.asteroidSpeed
@@ -30,7 +30,7 @@ function separated(position, positions, ship) {
 function positionsForWave(state, count) {
   const positions = [];
   for (let attempt = 0; attempt < count * 80 && positions.length < count; attempt++) {
-    const margin = ['survival', 'dream-rally'].includes(state.settings.mode) ? RADII[3] : 0;
+    const margin = ['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode) ? RADII[3] : 0;
     const position = {
       x: margin + random(state) * (WORLD.width - 2 * margin),
       y: margin + random(state) * (WORLD.height - 2 * margin),

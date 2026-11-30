@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { renderRaveBackdrop, renderRaveShield } from './rave-render.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
 
@@ -13,6 +14,11 @@ const PALETTES = {
     background: '#200d29', grid: '#42203f', star: '#ffd0ed', faintStar: '#955482',
     rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
     ship: '#fff0fa', shipFill: '#ed2595',
+  },
+  rave: {
+    background: '#1e1032', grid: '#4e2b68', star: '#dbb5f8', faintStar: '#684b80',
+    rock: '#a0dce1', rockFill: '#23425d88', shot: '#ffdda1', flame: '#df9cfc',
+    ship: '#fff2d0', shipFill: '#af59c7',
   },
 };
 
@@ -45,6 +51,7 @@ export function createRenderer(canvas) {
   canvas.width = WORLD.width * dpr;
   canvas.height = WORLD.height * dpr;
   ctx.scale(dpr, dpr);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function wrapped(body, draw, repeat = true) {
     for (const dx of repeat ? [-WORLD.width, 0, WORLD.width] : [0]) {
@@ -107,8 +114,12 @@ export function createRenderer(canvas) {
   return function render(state, thrust = false, theme = 'classic') {
     const palette = PALETTES[theme] || PALETTES.classic;
     const voxel = theme === 'voxel';
-    const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);
-    if (voxel) drawVoxelField(ctx);
+    const wraps = !['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode);
+    if (state.rave) {
+      ctx.fillStyle = palette.background;
+      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+      renderRaveBackdrop(ctx, state, reducedMotion);
+    } else if (voxel) drawVoxelField(ctx);
     else drawSpaceField(ctx, palette, theme === 'pink');
     if (state.settings.mode === ESCAPE_MODE) {
       drawEscape(state);
@@ -200,6 +211,7 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
       }
     }
+    if (state.rave) renderRaveShield(ctx, state);
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
     wrapped(state.ship, () => {

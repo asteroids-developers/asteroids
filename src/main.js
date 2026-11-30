@@ -5,9 +5,13 @@ import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
+import { RAVE } from './game/rave.js';
+import { createRaveUi } from './rave-ui.js';
+import { createMissionAudio } from './mission-audio.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
+const raveUi = createRaveUi(canvas);
 const overlay = document.querySelector('#overlay');
 const startButton = document.querySelector('#start');
 const pauseButton = document.querySelector('#pause');
@@ -16,6 +20,7 @@ const escapeCountdown = document.querySelector('#escape-countdown');
 const flightAriaLabel = canvas.getAttribute('aria-label');
 const oiiaTrack = document.querySelector('#oiia-track');
 oiiaTrack.volume = 0.35;
+const missionAudio = createMissionAudio(oiiaTrack, raveUi);
 const status = document.querySelector('[data-testid="game-status"]');
 const score = document.querySelector('[data-testid="score"]');
 const bestScore = document.querySelector('[data-testid="best-score"]');
@@ -52,6 +57,9 @@ let state = createGame(settings);
 let mode = 'ready';
 let suspendedMission = null;
 const held = new Set();
+let pendingFire = false;
+
+function clearInput() { held.clear(); pendingFire = false; }
 let accumulator = 0;
 let previousTime = 0;
 // Last client coordinates of the pointer: the field can move under it after a
@@ -98,6 +106,7 @@ function input() {
     pointer: pointerTarget(),
     thrust: up,
     fire: held.has('Space'),
+    firePressed: Boolean(state.rave) && pendingFire,
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
 }
@@ -107,6 +116,7 @@ function enemyAttack() {
 }
 
 function updateHud() {
+  raveUi.update(state);
   if (suspendedMission) {
     const remaining = state.settings.durationSeconds - state.elapsed;
     escapeCountdown.textContent = Math.ceil(remaining) + ' с';
@@ -121,7 +131,12 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
-  if (state.rally) {
+  if (state.rave) {
+    objective.textContent = 'Наберите 16 зарядов ритма и доживите до дропа';
+    objectiveProgress.textContent = state.rave.sync + ' / ' + RAVE.syncRequired + ' заряда · ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    missionProgress.max = state.settings.durationSeconds;
+    missionProgress.value = state.elapsed;
+  } else if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
     rallyStage.textContent = stages[rally.phase];
@@ -164,12 +179,18 @@ function showMissionResult(won) {
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
+  if (state.rave) {
+    overlayTitle.textContent = won ? 'Вы зажгли эту орбиту' : 'Ритм ещё можно поймать';
+    overlayCopy.textContent = (won ? 'Финальный дроп пережит. ' : state.rave.reason === 'no-sync' ? 'До финала долетели, но нужно 16 зарядов. Точный удар: +1, промах: −2. ' : 'Басовые кольца и астероиды оказались быстрее. Точный удар даёт короткий щит. ')
+      + 'Заряд: ' + state.rave.sync + '. Лучшее комбо: ' + state.rave.bestCombo + '. Очки: ' + state.score + '.';
+  }
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
 }
 
 function showResult() {
+  missionAudio.setPlaying(Boolean(state.rave), false);
   mode = 'ended';
-  held.clear();
+  clearInput();
   const won = state.status === 'won';
   overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
   if (suspendedMission) {
@@ -188,6 +209,7 @@ function showResult() {
 }
 
 function advance(controls = input(), dt = 1 / 60) {
+  pendingFire = false;
   state = stepGame(state, controls, dt);
   updateHud();
   if (state.status !== 'playing' && mode === 'playing') {
@@ -210,28 +232,27 @@ function startOiiaEffects() {
       document.body.classList.add('flight-effects-surge');
     }, 30_000);
   }
-  if (oiiaTrack.paused) {
-    oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
-  }
 }
 
 function start() {
   startOiiaEffects();
   missionPicker.disabled = true;
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
+  missionAudio.start(Boolean(state.rave), Boolean(suspendedMission) || settings.theme !== 'voxel');
   setPaused(false);
   updateHud();
 }
 
 function setPaused(paused) {
   mode = paused ? 'paused' : 'playing';
-  held.clear();
+  clearInput();
   accumulator = 0;
   previousTime = 0;
   overlay.hidden = true;
   pauseButton.disabled = false;
   pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
   status.textContent = paused ? 'Пауза' : suspendedMission ? 'Погоня идёт' : 'Полёт идёт';
+  missionAudio.setPlaying(Boolean(state.rave), !paused);
   if (document.hasFocus()) canvas.focus({ preventScroll: true });
 }
 
@@ -263,6 +284,7 @@ function updateMissionBriefing() {
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  if (settings.mode === 'orbit-rave') document.querySelector('#mission-difficulty').textContent = '120 BPM · ' + settings.durationSeconds + ' с';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
@@ -270,7 +292,7 @@ function updateMissionBriefing() {
 
 function showReady() {
   mode = 'ready';
-  held.clear();
+  clearInput();
   accumulator = 0;
   missionPicker.disabled = Boolean(suspendedMission);
   overlayTitle.textContent = suspendedMission ? 'Вы — астероид' : 'Готовы к вылету?';
@@ -285,12 +307,14 @@ function showReady() {
 
 missionPicker.addEventListener('change', () => {
   settings = missions.find(mission => mission.id === missionPicker.value);
+  missionAudio.select(settings.mode === 'orbit-rave');
   state = createGame(settings);
   updateMissionBriefing();
   showReady();
   updateHud();
 });
 switchButton.addEventListener('click', () => {
+  missionAudio.setPlaying(Boolean(state.rave), false);
   if (suspendedMission) {
     const previousMode = suspendedMission.mode;
     state = suspendedMission.state;
@@ -305,6 +329,7 @@ switchButton.addEventListener('click', () => {
     updateMissionBriefing();
     showReady();
   }
+  missionAudio.select(Boolean(state.rave));
   updateHud();
   if (mode === 'ready') startButton.focus({ preventScroll: true });
 });
@@ -330,11 +355,14 @@ window.addEventListener('keydown', event => {
     togglePause();
   } else if ((suspendedMission ? escapeKeys : gameKeys).has(event.code) && mode === 'playing') {
     event.preventDefault();
-    if (!event.repeat) held.add(event.code);
+    if (!event.repeat) {
+      held.add(event.code);
+      if (state.rave && event.code === 'Space') pendingFire = true;
+    }
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
-window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); held.clear(); pointerClient = null; });
+window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); clearInput(); pointerClient = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') togglePause(); });
 
 function frame(timestamp) {
@@ -360,6 +388,7 @@ if (import.meta.env.MODE === 'test') {
   window.__ASTEROIDS_TEST__ = {
     getState: () => structuredClone(state),
     setState: value => { state = structuredClone(value); updateHud(); },
-    advance: () => advance({}, 1 / 60),
+    advance: controls => advance(controls ?? {}, 1 / 60),
+    getAudioState: () => raveUi.audio.getState(),
   };
 }
