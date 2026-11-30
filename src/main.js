@@ -3,6 +3,10 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { createRecords } from './records.js';
+
+const records = createRecords();
+const bestScore = document.querySelector('[data-testid="best-score"]');
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -91,6 +95,8 @@ function updateHud() {
 }
 
 function finish() {
+  const newRecord = records.record(settings.id, state.score);
+  bestScore.textContent = records.best(settings.id);
   missionPicker.disabled = false;
   mode = 'ended';
   held.clear();
@@ -105,6 +111,7 @@ function finish() {
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
+  if (newRecord) overlayCopy.textContent += ' Новый личный рекорд!';
   pauseButton.disabled = true;
   overlay.hidden = false;
   startButton.focus();
@@ -141,6 +148,7 @@ function togglePause() {
 }
 
 function updateMissionBriefing() {
+  bestScore.textContent = records.best(settings.id);
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
