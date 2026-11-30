@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { drawTowField } from './tow-render.js';
 import { RALLY } from './game/rally.js';
 
 const PALETTES = {
@@ -87,6 +88,7 @@ export function createRenderer(canvas) {
         ctx.fillRect(x, y - 3, 1.5, 7.5);
       }
     }
+    drawTowField(ctx, state);
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
         const active = hazard.age >= 0;

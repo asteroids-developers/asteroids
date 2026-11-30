@@ -3,6 +3,7 @@ import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
+import { TOW, createTow, prepareTow, advanceTow } from './tow.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
@@ -12,7 +13,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'space-tow'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -38,17 +39,19 @@ export function createGame({
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
     spawnCountdown: spawnIntervalSeconds,
-    settings, rng: seed >>> 0, nextId: 1, ship: newShip(),
+    settings, rng: seed >>> 0, nextId: 1, ship: newShip(mode),
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'space-tow') state.tow = createTow(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
 
-function newShip() {
+function newShip(mode) {
   return {
-    x: WORLD.width / 2, y: WORLD.height / 2, vx: 0, vy: 0,
+    x: mode === 'space-tow' ? TOW.dock.x : WORLD.width / 2,
+    y: mode === 'space-tow' ? TOW.dock.y : WORLD.height / 2, vx: 0, vy: 0,
     angle: -Math.PI / 2, cooldown: 0, invulnerable: 0,
   };
 }
@@ -69,12 +72,14 @@ function steer(state, input, dt) {
   ship.invulnerable = Math.max(0, ship.invulnerable - dt);
   ship.cooldown = Math.max(0, ship.cooldown - dt);
   ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * 3.6 * dt;
+  const towing = state.tow?.tetherId != null;
+  const acceleration = towing ? 230 * 0.75 : 230;
   if (input.thrust) {
-    ship.vx += Math.cos(ship.angle) * 230 * dt;
-    ship.vy += Math.sin(ship.angle) * 230 * dt;
+    ship.vx += Math.cos(ship.angle) * acceleration * dt;
+    ship.vy += Math.sin(ship.angle) * acceleration * dt;
   }
   const speed = Math.hypot(ship.vx, ship.vy);
-  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : 340;
+  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : towing ? TOW.maxSpeed : 340;
   const scale = speed > limit ? limit / speed : 1;
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
@@ -132,11 +137,12 @@ function damageShip(state) {
     state.ship.invulnerable = 1;
     return;
   }
+  if (state.tow) { state.tow.tetherId = null; state.tow.message = 'Трос отпущен после удара'; }
   state.lives--;
   if (state.lives === 0) {
     state.status = 'gameover';
   } else {
-    state.ship = { ...newShip(), invulnerable: 2 };
+    state.ship = { ...newShip(state.settings.mode), invulnerable: 2 };
     if (state.rally) { state.rally.dashRemaining = 0; state.rally.powerRemaining = 0; }
   }
 }
@@ -148,8 +154,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
-  if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
-  state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  const timed = survival || Boolean(state.tow);
+  if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
+  state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  if (state.tow) prepareTow(state, input);
   if (state.rally) prepareRally(state, input, dt);
   steer(state, input, dt);
   for (const rock of state.asteroids) {
@@ -176,6 +184,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.tow) { advanceTow(state, dt); return state; }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;

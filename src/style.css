@@ -113,3 +113,8 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+.tow-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 20px; border-top: 1px solid var(--line); font-size: 12px; color: #b7c9d9; }
+.tow-hud strong { color: #f3d49a; font-weight: 600; }
+.tow-hud #tow-message { flex-basis: 100%; color: #a6bed1; }
+@media (max-width: 560px) { .tow-hud { padding: 12px; font-size: 11px; } }

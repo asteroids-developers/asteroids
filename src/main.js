@@ -2,6 +2,7 @@ import './style.css';
 import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
+import { TOW } from './game/tow.js';
 import { RALLY } from './game/rally.js';
 
 const canvas = document.querySelector('#game');
@@ -47,6 +48,7 @@ function input() {
     right: held.has('ArrowRight') || held.has('KeyD'),
     thrust: held.has('ArrowUp') || held.has('KeyW'),
     fire: held.has('Space'),
+    tow: held.has('KeyE'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
 }
@@ -59,7 +61,24 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
-  if (state.rally) {
+  document.querySelector('#tow-hud').hidden = !state.tow;
+  if (state.tow) {
+    const cargo = state.tow.cargo.find(c => c.id === state.tow.tetherId);
+    document.querySelector('#tow-cargo-status').textContent = cargo
+      ? 'На тросе: №' + cargo.label + ' · ' + Math.round(Math.hypot(cargo.vx, cargo.vy)) + ' px/с (док ≤ ' + TOW.deliverySpeed + ')'
+      : 'Трос свободен · E, чтобы взять груз';
+    document.querySelector('#tow-cargo-health').textContent = [1, 2, 3].map(label => {
+      const c = state.tow.cargo.find(item => item.label === label);
+      return '№' + label + ': ' + (c ? c.hp + '/3 HP' : 'доставлен');
+    }).join(' · ');
+    document.querySelector('#tow-message').textContent = state.tow.message;
+  }
+  if (state.tow) {
+    objective.textContent = 'Доставьте 3 капсулы в док';
+    objectiveProgress.textContent = 'Доставлено ' + state.tow.deliveredIds.length + ' / 3 · Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    missionProgress.max = 3;
+    missionProgress.value = state.tow.deliveredIds.length;
+  } else if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
     rallyStage.textContent = stages[rally.phase];
@@ -96,10 +115,15 @@ function finish() {
   held.clear();
   const won = state.status === 'won';
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
-  overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
+  overlayTitle.textContent = state.tow ? (won ? 'Груз дома' : 'Эвакуация прервана') : state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
   overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
-  overlayCopy.textContent = state.rally
+  overlayCopy.textContent = state.tow
+    ? (won ? 'Все три капсулы доставлены. '
+      : state.tow.reason === 'timeout' ? 'Время вышло. Заходите в док на малой скорости и отпускайте груз. '
+      : state.tow.reason === 'cargo-destroyed' ? 'Капсула уничтожена. Расчистите путь огнём и избегайте резких рывков. '
+      : 'Корабль потерян. Берегите жизни: после удара трос отпускается. ') + 'Ваш результат: ' + state.score + ' очков.'
+    : state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
@@ -144,7 +168,9 @@ function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'space-tow' ? '3 капсулы · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#tow-control').hidden = settings.mode !== 'space-tow';
+  canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'space-tow' ? ' E — взять или отпустить трос.' : ''));
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
@@ -168,7 +194,7 @@ missionPicker.addEventListener('change', () => {
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
-const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
+const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight']);
 window.addEventListener('keydown', event => {
   if (event.target.closest?.('button, select, input, textarea, a')) return;
   if (event.code === 'KeyP' && !event.repeat) {
