@@ -44,12 +44,19 @@ export function createRescueUI({ canvas, send, restart, exit }) {
       ship.hidden = !flying;
       if (flying && !ship.isConnected) document.body.append(ship);
       if (!flying) ship.remove();
+      const focusedAction = buttons.indexOf(document.activeElement);
       for (let i = 0; i < buttons.length; i++) {
         buttons[i].hidden = !active || rescue.phase === 'home';
         buttons[i].disabled = !active || mode !== 'playing' || rescue.phase !== 'beacons' || rescue.beacons !== i;
         buttons[i].textContent = rescue && rescue.beacons > i ? '✓ ' + definitions[i][3] : definitions[i][2];
       }
       if (!active) { previous = ''; return; }
+      // Disabling the completed button must not strand keyboard focus or send
+      // Tab out to browser chrome (which correctly pauses the game on blur).
+      if (mode === 'playing' && focusedAction >= 0 && rescue.beacons > focusedAction) {
+        if (rescue.phase === 'beacons') buttons[rescue.beacons].focus();
+        else canvas.focus({ preventScroll: true });
+      }
       const message = mode === 'paused' ? 'Пауза. Я подожду здесь. Нажмите «Продолжить» под полем.'
         : rescue.phase === 'depart' ? 'Эй! Кажется, я вылетел за край игры…'
         : rescue.phase === 'return' ? 'Вижу дом. Возвращаюсь!'
