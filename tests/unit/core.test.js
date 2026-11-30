@@ -132,3 +132,51 @@ test('game parameters reject non-finite and invalid values', () => {
     assert.throws(() => createGame(options));
   }
 });
+
+test('a rotating seam sends exactly two fragments along its current axis', () => {
+  const game = scene();
+  const target = rock(100, 100, 100, 3);
+  target.spin = 1;
+  target.angle = Math.PI / 2 - 0.01;
+  game.asteroids = [target];
+  game.bullets = [bullet(50, 100, 140), bullet(51, 100, 140)];
+  const next = stepGame(game, {}, 0.01);
+  assert.equal(next.score, 20);
+  assert.equal(next.bullets.length, 1);
+  assert.equal(next.asteroids.length, 2);
+  assert.ok(next.asteroids.every(piece => piece.size === 2 && Math.abs(piece.vx) < 1e-8));
+  assert.ok(next.asteroids[0].vy < 0 && next.asteroids[1].vy > 0);
+});
+
+test('in the belt only an on-seam hit can send a fragment back toward the ship', () => {
+  const game = scene();
+  game.settings.mode = 'survival';
+  const target = rock(100, 100, 100, 3);
+  game.asteroids = [target];
+  Object.assign(game.ship, { x: 168, y: 100 });
+  game.bullets = [bullet(50, 100, 140)];
+  const normal = stepGame(game, {}, 0.01);
+  assert.ok(normal.asteroids.every(piece => piece.vx < 0));
+  game.bullets = [bullet(50, 140, 100)];
+  let split = stepGame(game, {}, 0.01);
+  for (let i = 0; i < 100 && split.lives === 3; i++) split = stepGame(split);
+  assert.equal(split.lives, 2);
+});
+
+test('a diagonal seam uses the visible copy of a rock at the world edge', () => {
+  const game = scene();
+  game.asteroids = [{ ...rock(100, WORLD.width - 8, 100, 3), angle: Math.PI / 4 }];
+  game.bullets = [bullet(50, 20, 128)];
+  const next = stepGame(game);
+  assert.ok(next.asteroids.every(piece => Math.abs(piece.vx - piece.vy) < 1e-8));
+  game.settings.mode = 'survival';
+  assert.equal(stepGame(game).score, 0);
+});
+
+test('rightbound pieces leave the belt once their trailing edge is out', () => {
+  const game = scene();
+  game.settings.mode = 'survival';
+  game.asteroids = [{ ...rock(100, WORLD.width + 24, 100, 2), vx: 80 }];
+  assert.equal(stepGame(game, {}, 0.01).asteroids.length, 1);
+  assert.equal(stepGame(game, {}, 0.05).asteroids.length, 0);
+});

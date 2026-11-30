@@ -9,6 +9,22 @@
   <title>Asteroids — AIDev</title>
 </head>
 <body>
+  <div class="oiia-cats" aria-hidden="true">
+    <span style="--x: 6%; --y: 13%; --size: 120px; --delay: -.8s"></span>
+    <span style="--x: 29%; --y: 7%; --size: 96px; --delay: -1.6s"></span>
+    <span style="--x: 55%; --y: 10%; --size: 145px; --delay: -.4s"></span>
+    <span style="--x: 79%; --y: 8%; --size: 115px; --delay: -2.3s"></span>
+    <span style="--x: 96%; --y: 23%; --size: 150px; --delay: -1.2s"></span>
+    <span style="--x: 7%; --y: 40%; --size: 125px; --delay: -2.6s"></span>
+    <span style="--x: 88%; --y: 43%; --size: 130px; --delay: -.3s"></span>
+    <span style="--x: 96%; --y: 65%; --size: 140px; --delay: -1.8s"></span>
+    <span style="--x: 5%; --y: 75%; --size: 135px; --delay: -1.4s"></span>
+    <span style="--x: 24%; --y: 91%; --size: 115px; --delay: -2.1s"></span>
+    <span style="--x: 53%; --y: 94%; --size: 155px; --delay: -.6s"></span>
+    <span style="--x: 83%; --y: 87%; --size: 130px; --delay: -.1s"></span>
+  </div>
+  <div class="oiia-tint" aria-hidden="true"></div>
+  <audio id="oiia-track" src="/src/oiia-track.mp3" preload="none" loop></audio>
   <main class="shell">
     <header class="masthead">
       <div><p class="eyebrow">AIDEV / ЛАБОРАТОРИЯ ПОЛЁТОВ</p><h1>ASTEROIDS<span class="title-dot">.</span></h1></div>
@@ -16,6 +32,10 @@
     </header>
     <div class="workspace">
       <section class="flight-panel" aria-label="Игра">
+        <div class="flash-warning">
+          <p>Внимание при фоточувствительной эпилепсии. Цветное мерцание начинается при старте полёта, а через 30 секунд эффекты усиливаются.</p>
+          <label><input type="checkbox" id="disable-oiia-effects" autocomplete="off"> Отключить визуальные эффекты</label>
+        </div>
         <div class="telemetry">
           <div class="stat"><span>ОЧКИ</span><output data-testid="score">0</output></div>
           <div class="stat"><span>ЖИЗНИ</span><output data-testid="lives">3</output></div>
@@ -53,6 +73,7 @@
           <p id="mission-description">Расчистите сектор от астероидов. Каждый разбитый камень приближает следующую волну.</p>
           <div id="mission-picker"></div>
           <div class="mission-meta"><span>СЦЕНАРИЙ</span><strong id="mission-difficulty">Одна волна</strong></div>
+          <div class="mission-meta personal-best"><span>Личный рекорд</span><strong><output data-testid="best-score" aria-label="Личный рекорд в очках">0</output> очков</strong></div>
         </section>
         <section class="hangar" aria-labelledby="hangar-heading">
           <p id="hangar-heading" class="eyebrow">АНГАР</p>
