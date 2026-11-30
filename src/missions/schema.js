@@ -22,6 +22,7 @@ export function validateMission(value) {
     seed: value.seed, asteroidCount: value.asteroidCount, asteroidSpeed: value.asteroidSpeed,
     mode: value.mode ?? 'waves',
     ufoEnabled: value.ufoEnabled ?? false,
+    asteroidAliens: value.asteroidAliens ?? false,
     durationSeconds: value.durationSeconds ?? 60,
     spawnIntervalSeconds: value.spawnIntervalSeconds ?? 1.25,
     theme,

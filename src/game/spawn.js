@@ -59,7 +59,13 @@ function positionsForWave(state, count) {
 export function spawnWave(state) {
   const count = Math.min(30, state.settings.asteroidCount + state.wave - 1);
   const positions = positionsForWave(state, count);
-  state.asteroids.push(...positions.map(({ x, y }) => makeAsteroid(state, x, y, 3)));
+  state.asteroids.push(...positions.map(({ x, y }, index) => {
+    const rock = makeAsteroid(state, x, y, 3);
+    if (state.settings.asteroidAliens && index % 3 === 0) {
+      rock.alien = { cooldown: 1.5 + index / 6 };
+    }
+    return rock;
+  }));
 }
 
 export function spawnIncoming(state) {

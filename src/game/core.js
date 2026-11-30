@@ -5,6 +5,7 @@ import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } fr
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { updateAlienLightning } from './aliens.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 const TURN_RATE = 3.6;
@@ -13,9 +14,12 @@ const AIM_DEADZONE = 4;
 
 export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, asteroidAliens = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
+  if (typeof asteroidAliens !== 'boolean' || (asteroidAliens && !['waves', 'clear'].includes(mode))) {
+    throw new TypeError('asteroidAliens requires a boolean flag and waves or clear mode');
+  }
   if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
@@ -35,10 +39,10 @@ export function validateSettings({
 
 export function createGame({
   seed = 1, asteroidCount = 5, asteroidSpeed = 1, mode = 'waves',
-  durationSeconds = mode === ESCAPE_MODE ? ESCAPE_SECONDS : 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = mode === ESCAPE_MODE ? ESCAPE_SECONDS : 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, asteroidAliens = false,
 } = {}) {
   const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled };
-  validateSettings(settings);
+  validateSettings({ ...settings, asteroidAliens });
   if (mode === ESCAPE_MODE) return createEscapeGame(settings);
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
@@ -46,6 +50,10 @@ export function createGame({
     settings, rng: seed >>> 0, nextId: 1, ship: newShip(),
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
+  if (asteroidAliens) {
+    settings.asteroidAliens = true;
+    state.lightning = [];
+  }
   spawnWave(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
@@ -54,7 +62,7 @@ export function createGame({
 function newShip() {
   return {
     x: WORLD.width / 2, y: WORLD.height / 2, vx: 0, vy: 0,
-    angle: -Math.PI / 2, cooldown: 0, invulnerable: 0,
+    angle: -Math.PI / 2, cooldown: 0, invulnerable: 0, fireDisabledUntil: 0,
   };
 }
 
@@ -96,7 +104,7 @@ function steer(state, input, dt, aimed) {
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
   move(ship, dt);
-  if (input.fire && ship.cooldown <= 0) {
+  if (input.fire && ship.cooldown <= 0 && state.elapsed >= (ship.fireDisabledUntil ?? 0)) {
     const powered = state.rally?.powerRemaining > 0;
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
@@ -219,6 +227,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state, !survival);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  updateAlienLightning(state, dt, SHIP_RADIUS);
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;

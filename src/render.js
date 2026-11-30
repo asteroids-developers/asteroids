@@ -2,6 +2,42 @@ import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
+import { ALIEN_HEIGHT } from './game/aliens.js';
+
+const LIGHTNING_COLOR = '#a9dcff';
+
+function drawAlien(ctx) {
+  ctx.fillStyle = '#152947';
+  ctx.strokeStyle = '#b5a4ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 17, 5, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 11, 12, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = LIGHTNING_COLOR;
+  ctx.beginPath();
+  ctx.moveTo(-6, -5); ctx.lineTo(-2, -2);
+  ctx.moveTo(6, -5); ctx.lineTo(2, -2);
+  ctx.stroke();
+}
+
+function drawLightning(ctx) {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-19, 0);
+  ctx.lineTo(-10, -5);
+  ctx.lineTo(-5, 4);
+  ctx.lineTo(0, 0);
+  ctx.strokeStyle = '#6e72ff';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = LIGHTNING_COLOR;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
 
 const PALETTES = {
   classic: {
@@ -148,7 +184,6 @@ export function createRenderer(canvas) {
         ctx.restore();
       }
     }
-    ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
       wrapped(rock, () => {
         if (voxel) {
@@ -157,6 +192,7 @@ export function createRenderer(canvas) {
         }
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
+        ctx.lineWidth = 1.5;
         drawRock(RADII[rock.size], rock.id);
         if (rock.size === 3) {
           ctx.clip();
@@ -168,6 +204,11 @@ export function createRenderer(canvas) {
           ctx.stroke();
         }
       }, wraps);
+    }
+    for (const rock of state.asteroids) {
+      if (rock.alien) {
+        wrapped({ x: rock.x, y: rock.y - ALIEN_HEIGHT }, () => drawAlien(ctx));
+      }
     }
     ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {
@@ -200,6 +241,9 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
       }
     }
+    for (const bolt of state.lightning ?? []) {
+      wrapped({ ...bolt, angle: Math.atan2(bolt.vy, bolt.vx) }, () => drawLightning(ctx));
+    }
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
     wrapped(state.ship, () => {
@@ -220,7 +264,7 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = palette.flame;
         ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
       }
-      ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
+      ctx.strokeStyle = state.ship.fireDisabledUntil > state.elapsed ? LIGHTNING_COLOR : palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
       drawShipHull();
     }, wraps);
   };
