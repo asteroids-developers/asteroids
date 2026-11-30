@@ -139,7 +139,7 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-theme="voxel"]) .flight-effects-active:not(:has(#disable-oiia-effects:checked)) :is(.oiia-cats, .oiia-tint) { display: block; }
+  .flight-effects-active:not(:has(#disable-oiia-effects:checked)) :is(.oiia-cats, .oiia-tint) { display: block; }
   .oiia-tint { z-index: 2; opacity: .24; transition: opacity .6s ease-out; }
   .flight-effects-surge .oiia-tint { opacity: 1; }
   .oiia-tint::after {
@@ -287,7 +287,6 @@ progress::-moz-progress-bar { background: var(--mint); }
 }
 [data-theme="voxel"] :is(.flight-panel, .button, .score-guide, select, kbd, progress) { border-radius: 0; }
 [data-theme="voxel"] .flight-panel { background: #172820; box-shadow: 4px 4px #0a120e; }
-[data-theme="voxel"] .flash-warning { display: none; }
 [data-theme="voxel"] .objective-strip { background: #20362a; }
 [data-theme="voxel"] .arena { background: #101d1d; }
 [data-theme="voxel"] .overlay { background: #0c181560; backdrop-filter: none; }

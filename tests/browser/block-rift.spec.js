@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('Block Rift uses the voxel theme, scores Guard hits and resets on replay', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const root = page.locator('html');
   const picker = page.getByLabel('Миссия', { exact: true });
@@ -12,11 +13,11 @@ test('Block Rift uses the voxel theme, scores Guard hits and resets on replay', 
   await expect(page.getByTestId('field-value')).toHaveText('5');
   await expect(page.getByTestId('objective')).toHaveText('Переживите атаку Стража · 45 секунд');
   await expect(page.getByTestId('objective-progress')).toHaveText('Осталось 45 с · Стражей сбито: 0');
-  await expect(page.locator('.flash-warning')).toBeHidden();
+  await expect(page.locator('.flash-warning')).toBeVisible();
 
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect(page.locator('#oiia-track')).toHaveJSProperty('paused', true);
-  await expect(page.locator('.oiia-cats')).toBeHidden();
+  await expect(page.locator('.oiia-cats')).toBeVisible();
   await page.getByRole('button', { name: 'Пауза', exact: true }).click();
   const shot = await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;

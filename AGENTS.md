@@ -8,6 +8,8 @@ Before editing src/game/, read src/game/AGENTS.md.
 
 - Keep simulation in src/game/ independent of the DOM, Canvas and wall-clock time.
 - Keep mission presets separate; the catalog discovers JSON files automatically.
+- Keep the OIIA cat animation available in every mission and visual theme.
+  Preserve the visual-effects toggle and the reduced-motion preference.
 - Use npm ci with the committed lockfile and public registry in .npmrc.
 - Keep changes scoped to the task and preserve other contributors' work.
 

@@ -216,7 +216,6 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function startOiiaEffects() {
-  if (!suspendedMission && settings.theme === 'voxel') return;
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
@@ -229,7 +228,7 @@ function startOiiaEffects() {
       document.body.classList.add('flight-effects-surge');
     }, 30_000);
   }
-  if (oiiaTrack.paused) {
+  if ((suspendedMission || settings.theme !== 'voxel') && oiiaTrack.paused) {
     oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
   }
 }
