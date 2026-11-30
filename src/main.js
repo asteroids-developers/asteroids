@@ -6,6 +6,8 @@ import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
+import { SHIP_SKINS, getShipSkin, drawShip } from './ship-skins.js';
+import { drawVoxelGlider } from './render-voxel.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -41,6 +43,23 @@ const turnPointer = document.querySelector('#turn-pointer');
 const controlNote = document.querySelector('#control-note');
 const lowScoreMeme = document.querySelector('#low-score-meme');
 const LOW_SCORE_THRESHOLD = 100;
+const skinPicker = document.querySelector('#ship-skin');
+const shipPreview = document.querySelector('#ship-preview');
+const previewContext = shipPreview.getContext('2d');
+const skinStorageKey = 'asteroids.shipSkin';
+for (const skin of SHIP_SKINS) {
+  const option = document.createElement('option');
+  option.value = skin.id;
+  option.textContent = skin.name;
+  skinPicker.append(option);
+}
+let selectedSkin = 'mission';
+try {
+  selectedSkin = getShipSkin(window.localStorage.getItem(skinStorageKey)).id;
+} catch {
+  // The hangar still works when browser storage is unavailable.
+}
+skinPicker.value = selectedSkin;
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -89,6 +108,20 @@ function pointerTarget() {
   const x = (pointerClient.x - rect.left) * WORLD.width / rect.width;
   const y = (pointerClient.y - rect.top) * WORLD.height / rect.height;
   return x >= 0 && x <= WORLD.width && y >= 0 && y <= WORLD.height ? { x, y } : undefined;
+}
+
+function updateShipPreview() {
+  const skin = getShipSkin(selectedSkin);
+  document.querySelector('#ship-skin-name').textContent = skin.name;
+  document.querySelector('#ship-skin-description').textContent = skin.description;
+  previewContext.clearRect(0, 0, shipPreview.width, shipPreview.height);
+  previewContext.save();
+  previewContext.translate(shipPreview.width / 2, shipPreview.height / 2 - 3);
+  previewContext.rotate(-Math.PI / 2);
+  previewContext.scale(1.8, 1.8);
+  if (settings.theme === 'voxel' && selectedSkin === 'mission') drawVoxelGlider(previewContext, true, 0);
+  else drawShip(previewContext, { skinId: selectedSkin, theme: settings.theme, thrust: true });
+  previewContext.restore();
 }
 
 function input() {
@@ -243,7 +276,7 @@ function start() {
   updateHud();
 }
 
-function setPaused(paused) {
+function setPaused(paused, { focusCanvas = true } = {}) {
   mode = paused ? 'paused' : 'playing';
   held.clear();
   accumulator = 0;
@@ -252,7 +285,7 @@ function setPaused(paused) {
   pauseButton.disabled = false;
   pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
   status.textContent = paused ? 'Пауза' : suspendedMission ? 'Погоня идёт' : 'Полёт идёт';
-  if (document.hasFocus()) canvas.focus({ preventScroll: true });
+  if (focusCanvas && document.hasFocus()) canvas.focus({ preventScroll: true });
 }
 
 function togglePause() {
@@ -281,6 +314,7 @@ function updateMissionBriefing() {
   bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
   if (settings.theme === 'voxel') oiiaTrack.pause();
+  updateShipPreview();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
@@ -332,6 +366,19 @@ switchButton.addEventListener('click', () => {
   updateHud();
   if (mode === 'ready') startButton.focus({ preventScroll: true });
 });
+skinPicker.addEventListener('focus', () => {
+  if (mode === 'playing') setPaused(true, { focusCanvas: false });
+});
+skinPicker.addEventListener('change', () => {
+  selectedSkin = getShipSkin(skinPicker.value).id;
+  held.clear();
+  try {
+    window.localStorage.setItem(skinStorageKey, selectedSkin);
+  } catch {
+    // Keep the selection for this session if storage is blocked or full.
+  }
+  updateShipPreview();
+});
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
 controlScheme.addEventListener('change', updateControlScheme);
@@ -371,7 +418,7 @@ function frame(timestamp) {
       accumulator -= 1 / 60;
     }
   }
-  render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme);
+  render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme, selectedSkin);
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();

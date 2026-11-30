@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { drawShip } from './ship-skins.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
@@ -41,13 +42,11 @@ function drawGravity(ctx, elapsed) {
 const PALETTES = {
   classic: {
     background: '#080e18', grid: '#172538', star: '#597287', faintStar: '#2e4052',
-    rock: '#8ba3b8', rockFill: '#14223699', shot: '#ffd29a', flame: '#ffbc7c',
-    ship: '#8bf2c0', shipFill: '#163c33',
+    rock: '#8ba3b8', rockFill: '#14223699', shot: '#ffd29a',
   },
   pink: {
     background: '#200d29', grid: '#42203f', star: '#ffd0ed', faintStar: '#955482',
-    rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
-    ship: '#fff0fa', shipFill: '#ed2595',
+    rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa',
   },
 };
 
@@ -139,7 +138,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  return function render(state, thrust = false, theme = 'classic') {
+  return function render(state, thrust = false, theme = 'classic', skinId = 'mission') {
     const palette = PALETTES[theme] || PALETTES.classic;
     const voxel = theme === 'voxel';
     const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);
@@ -248,16 +247,11 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = '#fff0ad88'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-80, -7); ctx.moveTo(-10, 7); ctx.lineTo(-80, 7); ctx.stroke();
       }
-      if (voxel) {
+      if (voxel && skinId === 'mission') {
         drawVoxelGlider(ctx, thrust, state.elapsed);
         return;
       }
-      if (thrust) {
-        ctx.strokeStyle = palette.flame;
-        ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
-      }
-      ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
-      drawShipHull();
+      drawShip(ctx, { skinId, theme, thrust, elapsed: state.elapsed });
     }, wraps);
   };
 }
