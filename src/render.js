@@ -146,6 +146,15 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
         drawRock(RADII[rock.size], rock.id);
+        if (rock.size === 3) {
+          ctx.clip();
+          ctx.strokeStyle = palette.shot;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-RADII[3], 0); ctx.lineTo(-15, 0); ctx.lineTo(-7, -3);
+          ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
+          ctx.stroke();
+        }
       }, !['survival', 'dream-rally'].includes(state.settings.mode));
     }
     ctx.fillStyle = palette.shot;
