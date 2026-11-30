@@ -31,6 +31,13 @@ export function prepareRally(state, input, dt) {
   rally.dashPressed = Boolean(input.dash);
 }
 
+export function rallyLaserHitsShip(state, dt = 0) {
+  return state.rally.hazards.some(hazard => {
+    const age = hazard.age + dt;
+    return age >= 0 && age <= 0.65 && Math.abs(state.ship.y - hazard.y) < 30;
+  });
+}
+
 export function advanceRally(state, dt, damageShip) {
   const rally = state.rally;
   rally.pickupCountdown -= dt;
@@ -74,10 +81,8 @@ export function advanceRally(state, dt, damageShip) {
       rally.hazardCountdown += rally.phase === 'storm' ? 3.5 : 2.6;
     }
   }
-  for (const hazard of rally.hazards) {
-    hazard.age += dt;
-    if (hazard.age >= 0 && hazard.age <= 0.65 && Math.abs(state.ship.y - hazard.y) < 30) damageShip(state);
-  }
+  for (const hazard of rally.hazards) hazard.age += dt;
+  if (rallyLaserHitsShip(state)) damageShip(state);
   rally.hazards = rally.hazards.filter(hazard => hazard.age <= 0.65);
   if (state.status !== 'playing') return;
   if (state.elapsed >= state.settings.durationSeconds) {

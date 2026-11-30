@@ -1,7 +1,7 @@
 // Simulation uses seconds and logical pixels; browser rendering is a separate adapter.
 import { WORLD, RADII, SHIP_RADIUS, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
-import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
+import { createRally, prepareRally, advanceRally, rallyLaserHitsShip, rallySpawnInterval, RALLY } from './rally.js';
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 import { createMedkits, updateMedkits, MAX_HEALTH } from './medkits.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
@@ -140,7 +140,7 @@ function hitsSeam(rock, shot, wraps) {
   return Math.abs(dy * Math.cos(rock.angle) - dx * Math.sin(rock.angle)) <= 6;
 }
 
-function resolveHits(state, wraps, coreHit) {
+function resolveHits(state, wraps, coreHit, dt) {
   const destroyed = new Set();
   const spent = new Set();
   const fragments = [];
@@ -177,7 +177,11 @@ function resolveHits(state, wraps, coreHit) {
   }
   const hit = state.asteroids.some(rock =>
     distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
-  if (hit) damageShip(state, 1);
+  if (hit) {
+    // A laser in the same step takes priority before the hit grants invulnerability.
+    const laserHit = state.rally && rallyLaserHitsShip(state, dt);
+    damageShip(state, laserHit ? MAX_HEALTH : 1);
+  }
 }
 
 function damageShip(state, damage = MAX_HEALTH) {
@@ -254,7 +258,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
-  resolveHits(state, !survival, coreHit);
+  resolveHits(state, !survival, coreHit, dt);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
   updateMedkits(state, dt);

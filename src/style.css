@@ -20,7 +20,7 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 .beacon, .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); display: inline-block; box-shadow: 0 0 12px #8bf2c050; flex: 0 0 auto; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 24px; }
 .flight-panel { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0d1521; }
-.telemetry { min-height: 86px; display: flex; align-items: center; gap: 34px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.telemetry { min-height: 86px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 34px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .stat { display: grid; gap: 6px; }
 .stat > span { color: var(--muted); font: 10px ui-monospace, monospace; letter-spacing: .12em; }
 .stat output { color: #eef5f8; font: 28px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
@@ -249,7 +249,7 @@ select { width: 100%; color: #e5edf3; background: #142132; border: 1px solid #34
   .shell { padding: 26px 12px 18px; }
   .masthead { margin-bottom: 22px; }
   .edition { display: none; }
-  .telemetry { min-height: 75px; padding: 12px; gap: 10px 16px; flex-wrap: wrap; }
+  .telemetry { min-height: 75px; padding: 12px; gap: 10px 16px; }
   .stat output { font-size: 22px; }
   .stat:first-child output { min-width: 44px; }
   .health-stat { width: 110px; }

@@ -103,6 +103,30 @@ test('laser warning is harmless; active beam hits and dash can cross it', () => 
   assert.equal(stepGame(game, { dash: true }, 0.01).lives, 3);
 });
 
+test('a laser takes priority over an asteroid hit in the same step', () => {
+  const game = rally();
+  game.asteroids = [rock(game)];
+  game.rally.phase = 'storm';
+  game.rally.hazards = [{ y: game.ship.y, age: -0.02 }];
+  const beforeActivation = stepGame(game, {}, 0.01);
+  assert.equal(beforeActivation.lives, 3);
+  assert.equal(beforeActivation.ship.health, 2);
+
+  const simultaneousHit = stepGame(game, {}, 0.02);
+  assert.equal(simultaneousHit.lives, 2);
+  assert.equal(simultaneousHit.ship.health, 3);
+
+  game.rally.shields = 2;
+  const shielded = stepGame(game, {}, 0.02);
+  assert.equal(shielded.rally.shields, 1);
+  assert.equal(shielded.lives, 3);
+  assert.equal(shielded.ship.health, 3);
+
+  game.rally.shields = 0;
+  game.lives = 1;
+  assert.equal(stepGame(game, {}, 0.02).status, 'gameover');
+});
+
 test('time running out or a last-life collision takes precedence over entering the gate', () => {
   for (const cause of ['timeout', 'collision']) {
     const game = rally();

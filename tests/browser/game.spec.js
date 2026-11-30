@@ -203,3 +203,18 @@ test('layout stays within a narrow viewport', async ({ page }) => {
   await expect(page.getByRole('meter', { name: 'ЗДОРОВЬЕ' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Начать полёт', exact: true })).toBeVisible();
 });
+
+test('the flight status fits next to the health HUD at the desktop breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 761, height: 800 });
+  const status = page.getByTestId('game-status');
+  await expect(status).toHaveText('Ожидание старта');
+  const { textRight, panelRight } = await status.evaluate(element => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return {
+      textRight: text.getBoundingClientRect().right,
+      panelRight: element.closest('.flight-panel').getBoundingClientRect().right,
+    };
+  });
+  expect(textRight).toBeLessThanOrEqual(panelRight);
+});
