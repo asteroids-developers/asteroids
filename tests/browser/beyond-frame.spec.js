@@ -61,3 +61,18 @@ test('390px reduced motion keeps targets in the page and exit available', async 
   await expect(page.locator('#page-ship')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Первый вылет', exact: true })).toBeVisible();
 });
+
+test('detour restores rescue mission selection and progress', async ({ page }) => {
+  await start(page);
+  await action(page, 'signal').click();
+  await expect(action(page, 'power')).toBeEnabled();
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await page.getByRole('button', { name: 'Начать', exact: true }).click();
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  await expect(page.getByLabel('Миссия', { exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect(action(page, 'power')).toBeEnabled();
+  await page.getByLabel('Миссия', { exact: true }).selectOption('first-flight');
+  await expect(page.locator('#page-ship')).toHaveCount(0);
+});

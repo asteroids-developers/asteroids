@@ -251,6 +251,7 @@ function start() {
 
 function setPaused(paused) {
   mode = paused ? 'paused' : 'playing';
+  missionPicker.disabled = Boolean(suspendedMission) || !state.rescue;
   held.clear();
   accumulator = 0;
   previousTime = 0;
