@@ -3,6 +3,8 @@
 Небольшая браузерная игра для курса AIDev. Исходный код создан для этого
 репозитория и распространяется по лицензии MIT.
 
+GIF с Ethel взят из [архива Oiiai Keyboard](https://github.com/velopert/oiia/tree/2a638205489570d0d209340416bcbc9b3c2027f1/public).
+
 [Играть в браузере](https://asteroids-developers.github.io/asteroids/)
 
 ## Запуск
