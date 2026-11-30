@@ -216,7 +216,7 @@ export function createRenderer(canvas) {
         ctx.setLineDash(active ? [] : [4, 10]);
         ctx.beginPath(); ctx.arc(0, 0, PARRY.radius, 0, Math.PI * 2);
         if (active) ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      });
+      }, false); // Enemy shots and interception use the visible field, without wrap.
     }
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
