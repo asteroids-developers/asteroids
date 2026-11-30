@@ -7,6 +7,9 @@ export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
+const TURN_RATE = 3.6;
+// A cursor on the ship itself has no direction; below this distance keys take over.
+const AIM_DEADZONE = 4;
 
 export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
@@ -66,11 +69,23 @@ function move(body, dt) {
   body.y = wrap(body.y + body.vy * dt, WORLD.height);
 }
 
-function steer(state, input, dt) {
+/** Pointer aiming sets the heading at once, so the ship looks exactly at the cursor. */
+function aimAtPointer(ship, pointer) {
+  if (!pointer || !Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return false;
+  const dx = pointer.x - ship.x;
+  const dy = pointer.y - ship.y;
+  if (Math.hypot(dx, dy) < AIM_DEADZONE) return false;
+  ship.angle = Math.atan2(dy, dx);
+  return true;
+}
+
+function steer(state, input, dt, aimed) {
   const ship = state.ship;
   ship.invulnerable = Math.max(0, ship.invulnerable - dt);
   ship.cooldown = Math.max(0, ship.cooldown - dt);
-  ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * 3.6 * dt;
+  if (!aimed) {
+    ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * TURN_RATE * dt;
+  }
   if (input.thrust) {
     ship.vx += Math.cos(ship.angle) * 230 * dt;
     ship.vy += Math.sin(ship.angle) * 230 * dt;
@@ -175,8 +190,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  // Aim before the rally dash so a turn and Shift in one step share a heading.
+  const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
-  steer(state, input, dt);
+  steer(state, input, dt, aimed);
   for (const rock of state.asteroids) {
     if (survival) {
       rock.x += rock.vx * dt;
