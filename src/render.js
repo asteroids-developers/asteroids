@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 
 const PALETTES = {
   classic: {
@@ -33,6 +34,52 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawRock(radius, shape) {
+    ctx.beginPath();
+    for (let vertex = 0; vertex < 10; vertex++) {
+      const angle = vertex / 10 * Math.PI * 2;
+      const edge = radius * (0.84 + Math.sin(shape * 7 + vertex * 13) * 0.15);
+      const x = Math.cos(angle) * edge;
+      const y = Math.sin(angle) * edge;
+      if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  function drawShipHull() {
+    ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11);
+    ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+
+  function drawEscape(state) {
+    wrapped(state.hunter, () => {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ff947f';
+      ctx.fillStyle = '#68342e';
+      drawShipHull();
+    });
+    wrapped(state.rock, () => {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#b0ffe2';
+      ctx.fillStyle = '#29564d';
+      drawRock(ROCK_RADIUS, 1);
+      ctx.strokeStyle = '#609d8c';
+      ctx.beginPath();
+      ctx.ellipse(-5, -5, 5, 3, -0.6, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    for (const shot of state.shots) {
+      wrapped(shot, () => {
+        ctx.fillStyle = '#fff0b2';
+        ctx.strokeStyle = '#ff8067';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, SHOT_RADIUS, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      });
+    }
+  }
+
   return function render(state, thrust = false, theme = 'classic') {
     const palette = PALETTES[theme] || PALETTES.classic;
     ctx.fillStyle = palette.background;
@@ -54,6 +101,10 @@ export function createRenderer(canvas) {
         ctx.fillRect(x - 3, y, 7.5, 1.5);
         ctx.fillRect(x, y - 3, 1.5, 7.5);
       }
+    }
+    if (state.settings.mode === ESCAPE_MODE) {
+      drawEscape(state);
+      return;
     }
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
@@ -94,16 +145,7 @@ export function createRenderer(canvas) {
       wrapped(rock, () => {
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
-        ctx.beginPath();
-        for (let vertex = 0; vertex <= 10; vertex++) {
-          const n = vertex % 10;
-          const angle = n / 10 * Math.PI * 2;
-          const radius = RADII[rock.size] * (0.84 + Math.sin(rock.id * 7 + n * 13) * 0.15);
-          const x = Math.cos(angle) * radius;
-          const y = Math.sin(angle) * radius;
-          if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        drawRock(RADII[rock.size], rock.id);
         if (rock.size === 3) {
           ctx.clip();
           ctx.strokeStyle = palette.shot;
@@ -149,8 +191,7 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
       }
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11); ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      drawShipHull();
     }, !['survival', 'dream-rally'].includes(state.settings.mode));
   };
 }
