@@ -74,3 +74,19 @@ test('OrbitOS loses on timeout; mission switching restores the original UI on na
   await expect(page.locator('#desktop-control')).toBeHidden();
   await expect(page.getByTestId('objective')).toHaveText('Очистите одну волну');
 });
+
+test('switching to asteroid escape hides desktop controls and preserves the suspended desktop flight', async ({ page }) => {
+  await page.locator('#start').click();
+  const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(page.locator('#desktop-hud')).toBeHidden();
+  await expect(page.locator('#desktop-control')).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic');
+  await expect(page.getByTestId('objective')).toHaveText('Уклоняйтесь от выстрелов');
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.locator('#desktop-hud')).toBeVisible();
+  await expect(page.locator('#desktop-control')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'desktop');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
+});
