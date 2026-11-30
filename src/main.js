@@ -41,6 +41,8 @@ const controlScheme = document.querySelector('#control-scheme');
 const turnKeys = document.querySelector('#turn-keys');
 const turnPointer = document.querySelector('#turn-pointer');
 const controlNote = document.querySelector('#control-note');
+const lowScoreMeme = document.querySelector('#low-score-meme');
+const LOW_SCORE_THRESHOLD = 100;
 const skinPicker = document.querySelector('#ship-skin');
 const shipPreview = document.querySelector('#ship-preview');
 const previewContext = shipPreview.getContext('2d');
@@ -205,6 +207,7 @@ function updateHud() {
 }
 
 function showMissionResult(won) {
+  lowScoreMeme.hidden = settings.id !== 'ai-exam' || won || state.score >= LOW_SCORE_THRESHOLD;
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
@@ -265,6 +268,7 @@ function startOiiaEffects() {
 }
 
 function start() {
+  lowScoreMeme.hidden = true;
   startOiiaEffects();
   missionPicker.disabled = true;
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
@@ -322,6 +326,7 @@ function updateMissionBriefing() {
 }
 
 function showReady() {
+  lowScoreMeme.hidden = true;
   mode = 'ready';
   held.clear();
   accumulator = 0;
