@@ -180,3 +180,27 @@ test('rightbound pieces leave the belt once their trailing edge is out', () => {
   assert.equal(stepGame(game, {}, 0.01).asteroids.length, 1);
   assert.equal(stepGame(game, {}, 0.05).asteroids.length, 0);
 });
+
+test('a seam fragment born beyond the left edge can return into the stream and hit the ship', () => {
+  for (const mode of ['survival', 'dream-rally']) {
+    const game = createGame({ mode, seed: 42, asteroidCount: 1 });
+    game.asteroids = [{ ...rock(100, -30, 100, 3), vx: -60 }];
+    game.bullets = [{ ...bullet(101, 0, 100), vx: 550 }];
+    game.nextId = 102;
+    game.spawnCountdown = 10;
+    Object.assign(game.ship, { x: 60, y: 100 });
+    if (game.rally) game.rally.pickups = [];
+
+    let next = stepGame(game);
+    assert.equal(next.score, 20);
+    assert.equal(next.asteroids.length, 2);
+    const returning = next.asteroids.find(piece => piece.vx > 0);
+    assert.ok(returning.x < -25, 'the smaller piece is born outside the left edge');
+    next = stepGame(next);
+    assert.deepEqual(next.asteroids.map(piece => piece.id), [returning.id],
+      'only the departing piece is removed; the incoming one stays alive');
+
+    for (let frame = 0; frame < 120 && next.lives === 3; frame++) next = stepGame(next);
+    assert.equal(next.lives, 2, 'the returning fragment reaches the visible ship');
+  }
+});
