@@ -4,6 +4,7 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
+import { createPhase, preparePhase, sameLayer } from './phase.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
@@ -20,7 +21,7 @@ export function validateSettings({
     throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
   }
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'phase-shift', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -51,6 +52,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'phase-shift') state.phase = createPhase(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
@@ -117,6 +119,7 @@ function steer(state, input, dt, aimed) {
         vx: Math.cos(angle) * 550 + ship.vx,
         vy: Math.sin(angle) * 550 + ship.vy,
         ttl: 1.25,
+        ...(state.phase ? { layer: state.phase.layer } : {}),
       });
     }
   }
@@ -140,7 +143,7 @@ function resolveHits(state, wraps, coreHit) {
   const fragments = [];
   for (const shot of state.bullets) {
     for (const rock of state.asteroids) {
-      if (destroyed.has(rock.id)) continue;
+      if (destroyed.has(rock.id) || !sameLayer(state, shot, rock)) continue;
       if (distanceToRock(state, shot, rock) > RADII[rock.size] + 2) continue;
       destroyed.add(rock.id);
       spent.add(shot.id);
@@ -150,6 +153,7 @@ function resolveHits(state, wraps, coreHit) {
         const alongSeam = rock.size === 3 && hitsSeam(rock, shot, wraps);
         for (const sign of [-1, 1]) {
           const piece = makeAsteroid(state, rock.x, rock.y, rock.size - 1);
+          if (state.phase) piece.layer = rock.layer;
           if (alongSeam) {
             const speed = Math.hypot(piece.vx, piece.vy);
             piece.vx = sign * Math.cos(rock.angle) * speed;
@@ -166,7 +170,7 @@ function resolveHits(state, wraps, coreHit) {
   const enemyHit = resolveUfoHits(state);
   if (state.ship.invulnerable > 0) return;
   const hit = state.asteroids.some(rock =>
-    distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
+    sameLayer(state, { layer: state.phase?.layer }, rock) && distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
   if (!hit && !enemyHit && !coreHit) return;
   damageShip(state);
 }
@@ -200,6 +204,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  if (state.phase) preparePhase(state, input, dt);
   // Aim before the rally dash so a turn and Shift in one step share a heading.
   const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
@@ -259,7 +264,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
       }
     }
   } else if (state.asteroids.length === 0) {
-    if (state.settings.mode === 'clear') state.status = 'won';
+    if (['clear', 'phase-shift'].includes(state.settings.mode)) state.status = 'won';
     else { state.wave++; spawnWave(state); }
   }
   return state;

@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { drawPhaseField, drawPhaseRock } from './phase-render.js';
 import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
@@ -93,7 +94,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawRock(radius, shape) {
+  function drawRock(radius, shape, ghost = false) {
     ctx.beginPath();
     for (let vertex = 0; vertex < 10; vertex++) {
       const angle = vertex / 10 * Math.PI * 2;
@@ -102,7 +103,7 @@ export function createRenderer(canvas) {
       const y = Math.sin(angle) * edge;
       if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.closePath(); if (!ghost) ctx.fill(); ctx.stroke();
   }
 
   function drawShipHull() {
@@ -149,6 +150,7 @@ export function createRenderer(canvas) {
       drawEscape(state);
       return;
     }
+    drawPhaseField(ctx, state);
     if (state.gravity) drawGravity(ctx, state.elapsed);
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
@@ -186,14 +188,12 @@ export function createRenderer(canvas) {
     }
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
-      wrapped(rock, () => {
-        if (voxel) {
-          drawVoxelAsteroid(ctx, RADII[rock.size], rock.size === 3);
-          return;
-        }
+      wrapped(rock, () => drawPhaseRock(ctx, state, rock, ghost => {
+        if (voxel) { drawVoxelAsteroid(ctx, RADII[rock.size], rock.size === 3); return; }
+        ctx.save();
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
-        drawRock(RADII[rock.size], rock.id);
+        drawRock(RADII[rock.size], rock.id, ghost);
         if (rock.size === 3) {
           ctx.clip();
           ctx.strokeStyle = palette.shot;
@@ -203,13 +203,18 @@ export function createRenderer(canvas) {
           ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
           ctx.stroke();
         }
-      }, wraps);
+        ctx.restore();
+      }), wraps);
     }
     ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {
       wrapped(shot, () => {
-        if (voxel) ctx.fillRect(-3, -3, 6, 6);
-        else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }
+        if (voxel && !state.phase) { ctx.fillRect(-3, -3, 6, 6); return; }
+        const ghost = state.phase && shot.layer !== state.phase.layer;
+        ctx.globalAlpha = ghost ? 0.4 : 1;
+        ctx.strokeStyle = palette.shot;
+        ctx.beginPath(); ctx.arc(0, 0, ghost ? 4 : 2.5, 0, Math.PI * 2);
+        if (ghost) ctx.stroke(); else ctx.fill();
       }, wraps);
     }
     if (state.ufo) {
