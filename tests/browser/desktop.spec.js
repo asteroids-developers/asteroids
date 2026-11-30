@@ -90,3 +90,34 @@ test('switching to asteroid escape hides desktop controls and preserves the susp
   await expect(page.getByTestId('game-status')).toHaveText('Пауза');
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
 });
+
+test('OrbitOS shots stay visible above the taskbar at the bottom of the active arena', async ({ page }) => {
+  await page.locator('#start').click();
+  for (const y of [595, 620]) {
+    await page.evaluate(y => {
+      const api = window.__ASTEROIDS_TEST__;
+      const state = api.getState();
+      state.ship = { ...state.ship, x: 300, y, angle: 0, vx: 0, vy: 0, cooldown: 0 };
+      state.asteroids = [];
+      state.bullets = [];
+      state.spawnCountdown = 100;
+      api.setState(state);
+    }, y);
+    await page.keyboard.down('Space');
+    await page.clock.runFor(60);
+    await page.keyboard.up('Space');
+    const shot = await page.evaluate(() => {
+      const state = window.__ASTEROIDS_TEST__.getState();
+      const shot = state.bullets[0];
+      if (!shot) return null;
+      const canvas = document.querySelector('#game');
+      const scale = canvas.width / 960;
+      return { x: shot.x, y: shot.y, color: [...canvas.getContext('2d').getImageData(
+        Math.round(shot.x * scale), Math.round(shot.y * scale), 1, 1).data] };
+    });
+    expect(shot).not.toBeNull();
+    expect(shot.x).toBeGreaterThan(319);
+    expect(shot.y).toBe(y);
+    expect(shot.color).toEqual([255, 246, 164, 255]);
+  }
+});

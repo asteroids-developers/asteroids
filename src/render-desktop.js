@@ -48,6 +48,12 @@ export function renderDesktop(ctx, state, thrust) {
     ctx.fillStyle = i === 1 ? '#dce6e9' : '#fff1a9'; ctx.fillRect(28, y - 5, 18, 8);
     ctx.fillStyle = '#e4f9f6'; ctx.font = '11px monospace'; ctx.textAlign = 'center'; ctx.fillText(icons[i], 44, y + 43);
   }
+  // The full canvas remains playable: desktop chrome sits behind game objects.
+  bevel(ctx, 0, WORLD.height - 28, WORLD.width, 28);
+  bevel(ctx, 5, WORLD.height - 23, 78, 18);
+  ctx.fillStyle = '#232c42'; ctx.textAlign = 'left'; ctx.font = 'bold 12px monospace'; ctx.fillText('↗ Пуск', 14, WORLD.height - 10);
+  ctx.font = '11px monospace'; ctx.fillText(desktop.phase === 'windows' ? 'Закрыто окон: ' + desktop.closed + ' / 12' : 'Диспетчер задач [не отвечает]', 103, WORLD.height - 10);
+  ctx.textAlign = 'right'; ctx.fillText(Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с', WORLD.width - 12, WORLD.height - 10);
   for (const rock of state.asteroids) wrapped(ctx, rock, () => {
     const x = -DESKTOP.windowWidth / 2, y = -DESKTOP.windowHeight / 2;
     windowFrame(ctx, x, y, DESKTOP.windowWidth, DESKTOP.windowHeight, FILENAMES[rock.id % FILENAMES.length]);
@@ -97,9 +103,4 @@ export function renderDesktop(ctx, state, thrust) {
       ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(13, 11); ctx.lineTo(3, 7); ctx.lineTo(-5, 16); ctx.lineTo(-8, 12); ctx.lineTo(-1, 3); ctx.lineTo(-12, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
   }
-  bevel(ctx, 0, WORLD.height - 28, WORLD.width, 28);
-  bevel(ctx, 5, WORLD.height - 23, 78, 18);
-  ctx.fillStyle = '#232c42'; ctx.textAlign = 'left'; ctx.font = 'bold 12px monospace'; ctx.fillText('↗ Пуск', 14, WORLD.height - 10);
-  ctx.font = '11px monospace'; ctx.fillText(desktop.phase === 'windows' ? 'Закрыто окон: ' + desktop.closed + ' / 12' : 'Диспетчер задач [не отвечает]', 103, WORLD.height - 10);
-  ctx.textAlign = 'right'; ctx.fillText(Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с', WORLD.width - 12, WORLD.height - 10);
 }
