@@ -101,3 +101,17 @@ test('idle and unchanged rescue controls do not replace beacon text nodes', asyn
   await expect(action(page, 'power')).toBeEnabled();
   expect(await replacements()).toBe(0);
 });
+
+
+test('page rescue does not load external page media', async ({ page, baseURL }) => {
+  const externalRequests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).origin !== new URL(baseURL).origin) externalRequests.push(request.url());
+  });
+  await start(page);
+  await expect(page.locator('.video-panel')).toBeHidden();
+  await expect(page.locator('.video-panel iframe')).not.toHaveAttribute('src');
+  await action(page, 'signal').click();
+  await expect(action(page, 'power')).toBeEnabled();
+  expect(externalRequests).toEqual([]);
+});

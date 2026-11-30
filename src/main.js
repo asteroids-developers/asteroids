@@ -317,6 +317,12 @@ function togglePause() {
 }
 
 function updateMissionBriefing() {
+  const videoPanel = document.querySelector('.video-panel');
+  const videoFrame = videoPanel.querySelector('iframe');
+  const pageRescue = settings.mode === 'beyond-frame';
+  videoPanel.hidden = pageRescue;
+  if (pageRescue) videoFrame.removeAttribute('src');
+  else if (!videoFrame.hasAttribute('src')) videoFrame.src = videoFrame.dataset.src;
   document.querySelector('#tow-control').hidden = Boolean(suspendedMission) || settings.mode !== 'space-tow';
   if (suspendedMission) document.querySelector('#tow-hud').hidden = true;
   document.documentElement.toggleAttribute('data-escape', Boolean(suspendedMission));
