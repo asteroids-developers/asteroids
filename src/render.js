@@ -1,7 +1,42 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
+
+function drawGravity(ctx, elapsed) {
+  const phase = gravityPhase(elapsed);
+  const active = phase === 'surge';
+  const color = phase === 'calm' ? '#c6a0ff' : '#ffd29a';
+  ctx.save();
+  ctx.translate(GRAVITY.x, GRAVITY.y);
+  const glow = ctx.createRadialGradient(0, 0, GRAVITY.radius, 0, 0, 190);
+  glow.addColorStop(0, active ? '#ff9b504d' : '#a56bff40');
+  glow.addColorStop(1, '#a56bff00');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, 0, 190, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = color;
+  for (let ring = 0; ring < 4; ring++) {
+    const radius = 43 + ring * 24;
+    const angle = elapsed * (active ? 1.3 : 0.5) + ring * 1.7;
+    ctx.globalAlpha = 0.8 - ring * 0.15;
+    ctx.lineWidth = ring === 0 ? 3 : 1;
+    ctx.beginPath(); ctx.arc(0, 0, radius, angle, angle + Math.PI * 1.4); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (phase !== 'calm') {
+    ctx.setLineDash(phase === 'warning' ? [9, 7] : []);
+    ctx.lineWidth = active ? 3 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, 133 + Math.sin(elapsed * 6) * 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(active ? 'ГРАВИТАЦИОННЫЙ ВСПЛЕСК' : 'ВНИМАНИЕ: УСИЛЕНИЕ', 0, -152);
+  }
+  ctx.fillStyle = '#030207'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, GRAVITY.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
 
 const PALETTES = {
   classic: {
@@ -114,6 +149,7 @@ export function createRenderer(canvas) {
       drawEscape(state);
       return;
     }
+    if (state.gravity) drawGravity(ctx, state.elapsed);
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
         const active = hazard.age >= 0;
