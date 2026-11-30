@@ -106,6 +106,7 @@ export function createRenderer(canvas) {
       drawEscape(state);
       return;
     }
+    if (state.rescue && state.rescue.phase !== 'home') return;
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
         const active = hazard.age >= 0;

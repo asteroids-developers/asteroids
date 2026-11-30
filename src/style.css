@@ -260,3 +260,24 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+/* This mission makes the existing page its playable map. */
+.rescue-radio { border: 2px dashed #ffce80; padding: 16px; background: #172334; border-radius: 16px 16px 16px 0; color: #f7e7c8; }
+#rescue-dock { height: 64px; width: 100%; }
+.rescue-radio strong { font-size: 19px; }
+.rescue-radio p { font-size: 13px; line-height: 1.6; }
+#rescue-speech { color: #fff; min-height: 64px; font-size: 16px; }
+.rescue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rescue-actions button, .rescue-beacon { min-height: 44px; }
+.rescue-beacon { padding: 12px; color: #101a23; background: #ffce80; border: 2px solid transparent; white-space: normal; max-width: 100%; }
+.rescue-beacon:disabled { opacity: .6; }
+.rescue-beacon:enabled { border-color: #fff4d5; box-shadow: 0 0 0 4px #ffce8022; }
+.briefing .rescue-beacon, .controls .rescue-beacon { width: 100%; margin-top: 12px; }
+.telemetry:has(.rescue-beacon:not([hidden])) { flex-wrap: wrap; }
+#page-ship { position: absolute; width: 48px; height: 48px; pointer-events: none; z-index: 6; filter: drop-shadow(0 0 8px #8bf2c0); }
+#page-ship svg { display: block; width: 100%; height: 100%; }
+[data-rescue] .oiia-cats, [data-rescue] .oiia-tint { display: none !important; }
+[data-rescue] .flight-actions .button { min-height: 44px; }
+[data-rescue] .sidebar { min-width: 0; }
+@media (min-width: 561px) and (max-width: 950px) { .rescue-radio { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { #page-ship { filter: none; } }

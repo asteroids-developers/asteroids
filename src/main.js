@@ -1,3 +1,5 @@
+import { createRescueUI } from './beyond-frame-ui.js';
+import { createActionLatch } from './action-latch.js';
 import './style.css';
 import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
@@ -50,6 +52,12 @@ let suspendedMission = null;
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
+const actions = createActionLatch();
+const rescueUI = createRescueUI({ canvas,
+  send: action => { if (mode === 'playing' && state.rescue) actions.push(action); },
+  restart: () => { if (state.rescue) start(); },
+  exit: () => { missionPicker.value = 'first-flight'; missionPicker.dispatchEvent(new Event('change')); },
+});
 
 function input() {
   const left = held.has('ArrowLeft') || held.has('KeyA');
@@ -66,6 +74,15 @@ function input() {
 }
 
 function updateHud() {
+  rescueUI.update(state, mode);
+  if (state.rescue) {
+    score.textContent = state.score; lives.textContent = state.lives; fieldValue.textContent = '—';
+    rallyHud.hidden = true; missionProgress.hidden = false; missionProgress.max = 4;
+    missionProgress.value = state.rescue.beacons;
+    objective.textContent = 'Верните корабль со страницы в игровое поле';
+    objectiveProgress.textContent = 'Маяки: ' + Math.min(3, state.rescue.beacons) + ' / 3' + (state.rescue.beacons >= 3 ? ' · Шлюз готов' : '');
+    return;
+  }
   if (suspendedMission) {
     const remaining = state.settings.durationSeconds - state.elapsed;
     escapeCountdown.textContent = Math.ceil(remaining) + ' с';
@@ -113,6 +130,12 @@ function updateHud() {
 function showMissionResult(won) {
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
+  if (state.rescue) {
+    overlayTitle.textContent = 'Вы спасли корабль. И вышли за рамки.';
+    overlayCopy.textContent = 'Три маяка, один шлюз и целая страница приключения. Корабль снова дома. 300 очков!';
+    startButton.textContent = 'Повторить миссию';
+    return;
+  }
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
   overlayCopy.textContent = state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
@@ -143,7 +166,8 @@ function showResult() {
 }
 
 function advance(controls = input(), dt = 1 / 60) {
-  state = stepGame(state, controls, dt);
+  const pending = actions.take();
+  state = stepGame(state, { ...controls, actions: pending, fire: controls.fire || pending.includes('fire'), dash: controls.dash || pending.includes('dash') }, dt);
   updateHud();
   if (state.status !== 'playing' && mode === 'playing') {
     if (!suspendedMission) bestScore.textContent = highScores.record(settings.id, state.score);
@@ -152,7 +176,8 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function start() {
-  if (!document.body.classList.contains('flight-effects-active')) {
+  actions.clear();
+  if (!state.rescue && !document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
       const cats = document.querySelector('.oiia-cats');
@@ -164,10 +189,10 @@ function start() {
       document.body.classList.add('flight-effects-surge');
     }, 30_000);
   }
-  if (oiiaTrack.paused) {
+  if (!state.rescue && oiiaTrack.paused) {
     oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
   }
-  missionPicker.disabled = true;
+  missionPicker.disabled = settings.mode !== 'beyond-frame';
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
   setPaused(false);
   updateHud();
@@ -182,6 +207,7 @@ function setPaused(paused) {
   pauseButton.disabled = false;
   pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
   status.textContent = paused ? 'Пауза' : suspendedMission ? 'Погоня идёт' : 'Полёт идёт';
+  updateHud();
   if (document.hasFocus()) canvas.focus({ preventScroll: true });
 }
 
@@ -211,7 +237,7 @@ function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'beyond-frame' ? 'Три маяка · вся страница' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
@@ -220,6 +246,7 @@ function updateMissionBriefing() {
 function showReady() {
   mode = 'ready';
   held.clear();
+  actions.clear();
   accumulator = 0;
   missionPicker.disabled = Boolean(suspendedMission);
   overlayTitle.textContent = suspendedMission ? 'Вы — астероид' : 'Готовы к вылету?';
@@ -268,7 +295,11 @@ window.addEventListener('keydown', event => {
     togglePause();
   } else if ((suspendedMission ? escapeKeys : gameKeys).has(event.code) && mode === 'playing') {
     event.preventDefault();
-    if (!event.repeat) held.add(event.code);
+    if (!event.repeat) {
+      held.add(event.code);
+      if (event.code === 'Space') actions.push('fire');
+      if (event.code.startsWith('Shift')) actions.push('dash');
+    }
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
@@ -285,6 +316,7 @@ function frame(timestamp) {
       accumulator -= 1 / 60;
     }
   }
+  rescueUI.update(state, mode);
   render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme);
   requestAnimationFrame(frame);
 }

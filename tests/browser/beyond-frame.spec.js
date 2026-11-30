@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+const action = (page, name) => page.locator(`[data-rescue-action="${name}"]`);
+async function start(page) {
+  await page.goto('/?mission=beyond-frame');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect(action(page, 'signal')).toBeEnabled();
+}
+test('page rescue wins with keyboard-only native buttons', async ({ page }) => {
+  await start(page);
+  await expect(page.locator('#page-ship')).toBeVisible();
+  for (const name of ['signal', 'power', 'coordinates', 'airlock']) {
+    const button = action(page, name);
+    await expect(button).toBeEnabled();
+    for (let i = 0; i < 30; i++) {
+      if (await button.evaluate(el => el === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button).toBeDisabled();
+  }
+  await expect(page.getByRole('heading', { name: 'Вы спасли корабль. И вышли за рамки.' })).toBeVisible();
+  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.getByTestId('score')).toHaveText('300');
+});
+test('pause freezes page actions, restart resets and mission change cleans up', async ({ page }) => {
+  await start(page);
+  await action(page, 'signal').click();
+  await expect(action(page, 'power')).toBeEnabled();
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  await expect(action(page, 'power')).toBeDisabled();
+  await page.waitForTimeout(150);
+  await expect(page.getByTestId('objective-progress')).toContainText('1 / 3');
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect(action(page, 'power')).toBeEnabled();
+  await page.getByRole('button', { name: 'Начать заново', exact: true }).click();
+  await expect(action(page, 'signal')).toBeEnabled();
+  await expect(page.getByTestId('objective-progress')).toContainText('0 / 3');
+  await page.getByLabel('Миссия', { exact: true }).selectOption('first-flight');
+  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.locator('.rescue-radio')).toBeHidden();
+  await expect(action(page, 'signal')).toBeHidden();
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+});
+test('390px reduced motion keeps targets in the page and exit available', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page);
+  for (const name of ['signal', 'power', 'coordinates']) {
+    const button = action(page, name);
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+    await button.click();
+    await expect(button).toBeDisabled();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 430, height: 844 });
+  await page.getByRole('button', { name: 'Выйти из миссии', exact: true }).click();
+  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Первый вылет', exact: true })).toBeVisible();
+});

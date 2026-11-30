@@ -1,3 +1,4 @@
+import { BEYOND_MODE, createRescue, advanceRescue } from './beyond-frame.js';
 // Simulation uses seconds and logical pixels; browser rendering is a separate adapter.
 import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
@@ -13,7 +14,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', BEYOND_MODE, ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -44,6 +45,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === BEYOND_MODE) state.rescue = createRescue();
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
@@ -170,6 +172,11 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   dt = Math.min(dt, 0.05);
   if (state.settings.mode === ESCAPE_MODE) {
     advanceEscape(state, input, dt);
+    return state;
+  }
+  if (state.rescue) {
+    state.elapsed += dt;
+    advanceRescue(state, input.actions, dt);
     return state;
   }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
