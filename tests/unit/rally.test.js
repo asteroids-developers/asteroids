@@ -30,6 +30,15 @@ test('three collected hearts grant shields and spread fire, then start the storm
   assert.equal(stepGame(game, { fire: true }, 0.01).bullets.length, 1);
 });
 
+test('dash uses the pointer heading of the same step', () => {
+  const game = rally();
+  game.asteroids = [];
+  const dashed = stepGame(game, { pointer: { x: 780, y: 320 }, dash: true }, 1 / 60);
+  assert.equal(dashed.ship.angle, 0);
+  assert.ok(dashed.ship.vx > 700, 'dash must follow the new heading');
+  assert.ok(Math.abs(dashed.ship.vy) < 1);
+});
+
 test('a shield absorbs a hit and repeated contacts cannot consume it again immediately', () => {
   const game = rally();
   game.rally.shields = 2;
