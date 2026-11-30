@@ -62,3 +62,26 @@ test('phase briefing and HUD fit a narrow screen', async ({ page }) => {
   await expect(page.locator('#game')).toBeVisible();
   await expect(page.locator('#game')).toHaveAttribute('aria-label', /E — сменить слой/);
 });
+
+
+test('holding E across pause ignores repeat until release and a new press', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/?mission=phase-shift');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.down('KeyE');
+  await page.clock.runFor(100);
+  await expect(page.getByTestId('objective')).toHaveText('Слой II · Очистите оба слоя');
+  await page.keyboard.press('KeyP');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  await page.keyboard.press('KeyP');
+  await page.clock.runFor(1000);
+  // Playwright marks another down for an already held key as repeat: true.
+  await page.keyboard.down('KeyE');
+  await page.clock.runFor(100);
+  await expect(page.getByTestId('objective')).toHaveText('Слой II · Очистите оба слоя');
+  await page.keyboard.up('KeyE');
+  await page.keyboard.press('KeyE');
+  await page.clock.runFor(50);
+  await expect(page.getByTestId('objective')).toHaveText('Слой I · Очистите оба слоя');
+});
