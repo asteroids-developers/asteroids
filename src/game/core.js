@@ -2,6 +2,7 @@
 import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
+import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
@@ -15,7 +16,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -34,10 +35,11 @@ export function validateSettings({
 
 export function createGame({
   seed = 1, asteroidCount = 5, asteroidSpeed = 1, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = mode === ESCAPE_MODE ? ESCAPE_SECONDS : 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 } = {}) {
   const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled };
   validateSettings(settings);
+  if (mode === ESCAPE_MODE) return createEscapeGame(settings);
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
     spawnCountdown: spawnIntervalSeconds,
@@ -181,6 +183,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (previous.status !== 'playing' || dt === 0) return previous;
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
+  if (state.settings.mode === ESCAPE_MODE) {
+    advanceEscape(state, input, dt);
+    return state;
+  }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
