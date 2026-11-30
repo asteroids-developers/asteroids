@@ -7,6 +7,7 @@ import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
+import { createEndlessUI } from './endless-ui.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -65,6 +66,11 @@ let previousTime = 0;
 // scroll or resize, so the logical aim point is recomputed for every input.
 let pointerClient = null;
 let pointerAim = false;
+let shieldRequested = false;
+const endlessUI = createEndlessUI({
+  getState: () => state, getMode: () => mode, setPaused,
+  setState: value => { state = value; updateHud(); },
+});
 
 // The scheme is a preference, not part of a run: it may change mid-flight.
 function updateControlScheme() {
@@ -92,22 +98,24 @@ function pointerTarget() {
   return x >= 0 && x <= WORLD.width && y >= 0 && y <= WORLD.height ? { x, y } : undefined;
 }
 
-function input() {
+function input(consume = true) {
   const left = held.has('ArrowLeft') || held.has('KeyA');
   const right = held.has('ArrowRight') || held.has('KeyD');
   const up = held.has('ArrowUp') || held.has('KeyW');
   if (suspendedMission) {
     return { left, right, up, down: held.has('ArrowDown') || held.has('KeyS') };
   }
-  return {
+  const controls = {
     left: !pointerAim && left,
     right: !pointerAim && right,
     pointer: pointerTarget(),
     thrust: up,
     fire: held.has('Space'),
     tow: held.has('KeyE'),
-    dash: held.has('ShiftLeft') || held.has('ShiftRight'),
+    dash: held.has('ShiftLeft') || held.has('ShiftRight') || shieldRequested,
   };
+  if (consume) shieldRequested = false;
+  return controls;
 }
 
 function enemyAttack() {
@@ -115,6 +123,7 @@ function enemyAttack() {
 }
 
 function updateHud() {
+  endlessUI.update();
   if (suspendedMission) {
     const remaining = state.settings.durationSeconds - state.elapsed;
     escapeCountdown.textContent = Math.ceil(remaining) + ' с';
@@ -153,7 +162,15 @@ function updateHud() {
     }).join(' · ');
     document.querySelector('#tow-message').textContent = state.tow.message;
   }
-  if (state.tow) {
+  if (state.endless) {
+    const e = state.endless;
+    objective.textContent = e.phase === 'rocks' ? 'Волна ' + state.wave + ' · уничтожьте все астероиды'
+      : e.phase === 'arrival' ? 'Приближается Страж пустоты'
+      : e.phase === 'boss' ? 'Уклоняйтесь от атак и стреляйте в ядро'
+      : 'Страж повержен · улучшите корабль';
+    objectiveProgress.textContent = 'Боссов побеждено: ' + e.defeated;
+    missionProgress.hidden = true;
+  } else if (state.tow) {
     objective.textContent = 'Доставьте 3 капсулы в док';
     objectiveProgress.textContent = 'Доставлено ' + state.tow.deliveredIds.length + ' / 3 · Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
     missionProgress.max = 3;
@@ -209,6 +226,7 @@ function showMissionResult(won) {
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
+  if (state.endless) overlayCopy.textContent = 'Волна ' + state.wave + '. Стражей побеждено: ' + state.endless.defeated + '. Ваш результат: ' + state.score + ' очков. Новый забег сбросит навыки.';
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
 }
 
@@ -242,6 +260,7 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function startOiiaEffects() {
+  if (state.endless) return;
   if (!suspendedMission && settings.theme === 'voxel') return;
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
@@ -267,11 +286,13 @@ function start() {
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
   setPaused(false);
   updateHud();
+  if (state.endless) endlessUI.open();
 }
 
 function setPaused(paused) {
   mode = paused ? 'paused' : 'playing';
   held.clear();
+  shieldRequested = false;
   accumulator = 0;
   previousTime = 0;
   overlay.hidden = true;
@@ -282,10 +303,12 @@ function setPaused(paused) {
 }
 
 function togglePause() {
+  if (endlessUI.isOpen()) return;
   if (mode === 'playing' || mode === 'paused') setPaused(mode === 'playing');
 }
 
 function updateMissionBriefing() {
+  document.documentElement.toggleAttribute('data-endless', Boolean(state.endless));
   document.querySelector('#tow-control').hidden = Boolean(suspendedMission) || settings.mode !== 'space-tow';
   if (suspendedMission) document.querySelector('#tow-hud').hidden = true;
   document.documentElement.toggleAttribute('data-escape', Boolean(suspendedMission));
@@ -313,7 +336,13 @@ function updateMissionBriefing() {
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'space-tow' ? '3 капсулы · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'space-tow' ? ' E — взять или отпустить трос.' : ''));
-  document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
+  document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally' && !state.endless;
+  document.querySelector('#dash-control span').textContent = state.endless ? 'Фазовый щит' : 'Защитный рывок';
+  if (state.endless) {
+    oiiaTrack.pause();
+    document.querySelector('#mission-difficulty').textContent = '∞ волн · боссы · навыки';
+    canvas.setAttribute('aria-label', 'Бесконечное восхождение. Стрелки или WASD — управление, пробел — огонь, Shift — фазовый щит, T — дерево навыков.');
+  }
   overlayCopy.textContent = settings.gravityEnabled
     ? 'Выживите ' + settings.durationSeconds + ' с. Обходите ядро по касательной; кольцо предупредит об усилении притяжения.'
     : settings.description;
@@ -324,11 +353,13 @@ function showReady() {
   lowScoreMeme.hidden = true;
   mode = 'ready';
   held.clear();
+  shieldRequested = false;
   accumulator = 0;
   missionPicker.disabled = Boolean(suspendedMission);
   overlayTitle.textContent = suspendedMission ? 'Вы — астероид' : 'Готовы к вылету?';
   overlayTag.textContent = suspendedMission ? 'ПОГОНЯ' : 'ПРЕДПОЛЁТНЫЙ БРИФИНГ';
-  overlayCopy.textContent = suspendedMission ? 'Уклоняйтесь от выстрелов ' + ESCAPE_SECONDS + ' секунд. Двигайтесь стрелками или WASD.' : settings.description;
+  overlayCopy.textContent = suspendedMission ? 'Уклоняйтесь от выстрелов ' + ESCAPE_SECONDS + ' секунд. Двигайтесь стрелками или WASD.'
+    : state.endless ? 'Расчистите волну. Победите Стража. Усильте корабль — и повторите. Пределов нет.' : settings.description;
   startButton.textContent = suspendedMission ? 'Начать' : 'Начать полёт';
   overlay.hidden = false;
   pauseButton.disabled = true;
@@ -377,6 +408,10 @@ document.addEventListener('pointercancel', releasePointer);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight']);
 const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
+  if (event.code === 'KeyT' && !event.repeat && state.endless && !endlessUI.isOpen()
+    && (event.target === canvas || event.target === document.body) && ['playing', 'paused'].includes(mode)) {
+    event.preventDefault(); endlessUI.open(); return;
+  }
   if (event.target.closest?.('button, select, input, textarea, a')) return;
   if (event.code === 'KeyP' && !event.repeat) {
     event.preventDefault();
@@ -384,7 +419,10 @@ window.addEventListener('keydown', event => {
   } else if ((suspendedMission ? escapeKeys : gameKeys).has(event.code) && mode === 'playing') {
     event.preventDefault();
     // Never restore cleared controls from OS repeat after pause or a mode switch.
-    if (!event.repeat) held.add(event.code);
+    if (!event.repeat) {
+      held.add(event.code);
+      if (state.endless && event.code.startsWith('Shift')) shieldRequested = true;
+    }
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
@@ -398,10 +436,10 @@ function frame(timestamp) {
     accumulator += delta;
     while (accumulator >= 1 / 60 && mode === 'playing') {
       advance();
-      accumulator -= 1 / 60;
+      accumulator = Math.max(0, accumulator - 1 / 60);
     }
   }
-  render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme);
+  render(state, mode === 'playing' && input(false).thrust, suspendedMission ? 'classic' : settings.theme);
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();
