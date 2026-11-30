@@ -98,7 +98,18 @@ function steer(state, input, dt) {
   }
 }
 
-function resolveHits(state) {
+// The seam follows the local x axis of the rotating rock.
+function hitsSeam(rock, shot, wraps) {
+  let dx = shot.x - rock.x;
+  let dy = shot.y - rock.y;
+  if (wraps) {
+    dx -= WORLD.width * Math.round(dx / WORLD.width);
+    dy -= WORLD.height * Math.round(dy / WORLD.height);
+  }
+  return Math.abs(dy * Math.cos(rock.angle) - dx * Math.sin(rock.angle)) <= 6;
+}
+
+function resolveHits(state, wraps) {
   if (state.desktop) return resolveDesktopHits(state, damageShip);
   const destroyed = new Set();
   const spent = new Set();
@@ -112,8 +123,16 @@ function resolveHits(state) {
       state.score += POINTS[rock.size];
       state.destroyed++;
       if (rock.size > 1) {
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
+        const alongSeam = rock.size === 3 && hitsSeam(rock, shot, wraps);
+        for (const sign of [-1, 1]) {
+          const piece = makeAsteroid(state, rock.x, rock.y, rock.size - 1);
+          if (alongSeam) {
+            const speed = Math.hypot(piece.vx, piece.vy);
+            piece.vx = sign * Math.cos(rock.angle) * speed;
+            piece.vy = sign * Math.sin(rock.angle) * speed;
+          }
+          fragments.push(piece);
+        }
       }
       break;
     }
@@ -171,14 +190,15 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     }
     rock.angle += rock.spin * dt;
   }
-  if (survival) state.asteroids = state.asteroids.filter(rock => rock.x >= -RADII[rock.size]);
+  if (survival) state.asteroids = state.asteroids.filter(rock =>
+    rock.x >= -RADII[rock.size] && (rock.vx <= 0 || rock.x <= WORLD.width + RADII[rock.size]));
   for (const shot of state.bullets) {
     move(shot, dt);
     shot.ttl -= dt;
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
-  resolveHits(state);
+  resolveHits(state, !survival);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
   if (state.desktop) {

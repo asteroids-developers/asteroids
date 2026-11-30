@@ -34,8 +34,7 @@ export function prepareDesktop(state, input, dt) {
   if (input.dash && !desktop.shortcutHeld && desktop.shortcutCooldown <= 0) {
     desktop.shortcutCooldown = DESKTOP.shortcutSeconds;
     desktop.flash = 0.5;
-    // The renderer paints later windows on top, so they receive the shot first.
-    for (const rock of [...state.asteroids].reverse()) {
+    for (const rock of [...state.asteroids]) {
       if (toroidalDistance(rock, state.ship) <= DESKTOP.shortcutRadius) closeWindow(state, rock);
     }
     state.ship.invulnerable = Math.max(state.ship.invulnerable, 0.5);
@@ -68,7 +67,8 @@ export function resolveDesktopHits(state, damageShip) {
       } else desktop.notice = desktop.beam ? 'Процесс занят: переждите сканирование.' : 'Цельтесь в кнопку «Завершить».';
       continue;
     }
-    for (const rock of [...state.asteroids]) {
+    // The renderer paints later windows on top, so they receive the shot first.
+    for (const rock of [...state.asteroids].reverse()) {
       const offset = windowOffset(shot, rock);
       if (Math.abs(offset.x) > DESKTOP.windowWidth / 2 + 2 || Math.abs(offset.y) > DESKTOP.windowHeight / 2 + 2) continue;
       spent.add(shot.id);
