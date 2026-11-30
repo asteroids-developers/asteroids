@@ -4,6 +4,7 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { createRave, prepareRave, advanceRave } from './rave.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 
@@ -12,7 +13,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'orbit-rave'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -20,6 +21,7 @@ export function validateSettings({
     throw new RangeError('spawnIntervalSeconds must be between 0.25 and 10');
   }
   if (mode === 'dream-rally' && durationSeconds < 45) throw new RangeError('dream-rally needs at least 45 seconds');
+  if (mode === 'orbit-rave' && durationSeconds < 16) throw new RangeError('orbit-rave needs at least 16 seconds');
   if (!Number.isSafeInteger(seed)) throw new TypeError('seed must be a safe integer');
   if (!Number.isInteger(asteroidCount) || asteroidCount < 1 || asteroidCount > 30) {
     throw new RangeError('asteroidCount must be between 1 and 30');
@@ -43,6 +45,7 @@ export function createGame({
   };
   spawnWave(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
+  if (mode === 'orbit-rave') state.rave = createRave();
   return state;
 }
 
@@ -54,7 +57,7 @@ function newShip() {
 }
 
 function distanceToRock(state, body, rock) {
-  return ['survival', 'dream-rally'].includes(state.settings.mode)
+  return ['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode)
     ? Math.hypot(body.x - rock.x, body.y - rock.y)
     : toroidalDistance(body, rock);
 }
@@ -80,7 +83,7 @@ function steer(state, input, dt) {
   ship.vy *= scale * Math.exp(-0.12 * dt);
   move(ship, dt);
   if (input.fire && ship.cooldown <= 0) {
-    const powered = state.rally?.powerRemaining > 0;
+    const powered = state.rally?.powerRemaining > 0 || state.rave?.pulse > 0;
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
       const angle = ship.angle + spread;
@@ -132,6 +135,11 @@ function damageShip(state) {
     state.ship.invulnerable = 1;
     return;
   }
+  if (state.rave?.shields > 0) {
+    state.rave.shields--;
+    state.ship.invulnerable = 1;
+    return;
+  }
   state.lives--;
   if (state.lives === 0) {
     state.status = 'gameover';
@@ -147,10 +155,11 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (previous.status !== 'playing' || dt === 0) return previous;
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
-  const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
+  const survival = ['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.rally) prepareRally(state, input, dt);
+  if (state.rave) input = prepareRave(state, input, dt);
   steer(state, input, dt);
   for (const rock of state.asteroids) {
     if (survival) {
@@ -176,6 +185,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.rave) {
+    advanceRave(state, dt, damageShip);
+    if (state.status !== 'playing') return state;
+  }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;

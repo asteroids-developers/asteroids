@@ -1,0 +1,81 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  page.__errors = [];
+  page.on('pageerror', error => page.__errors.push(error.message));
+  await page.goto('/?mission=orbit-rave');
+});
+
+test.afterEach(async ({ page }) => expect(page.__errors).toEqual([]));
+
+test('rave briefing, real keyboard rhythm and sound control work together', async ({ page }) => {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'rave');
+  await expect(page.locator('#mission-title')).toHaveText('Последний дроп');
+  expect((await page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState())).contextState).toBe('uninitialized');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.elapsed = 0.47;
+    state.rave.fireHeld = false;
+    api.setState(state);
+  });
+  await page.keyboard.down('Space');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().rave.sync)).toBe(1);
+  await page.keyboard.up('Space');
+  await expect(page.locator('#rave-sync')).toHaveText('1 / 16');
+  await page.getByRole('button', { name: 'Звук включён' }).click();
+  await expect(page.getByRole('button', { name: 'Звук выключен' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState())).muted).toBe(true);
+  await expect(page.locator('#game')).toBeFocused();
+});
+
+test('pause freezes beat, hazards and audio; resume and restart reset the mission', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.press('KeyP');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('suspended');
+  const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__, state = api.getState();
+    state.lives = 1; state.ship.invulnerable = 0; state.rave.shields = 0;
+    state.asteroids = [{ id: 900, x: state.ship.x, y: state.ship.y, vx: 0, vy: 0, size: 3, angle: 0, spin: 0 }];
+    api.setState(state); api.advance();
+  });
+  await expect(page.getByRole('heading', { name: 'Ритм ещё можно поймать' })).toBeVisible();
+  await page.getByRole('button', { name: 'Начать заново', exact: true }).click();
+  await expect(page.locator('#rave-sync')).toHaveText('0 / 16');
+  await expect(page.locator('#rave-combo')).toHaveText('×0');
+  await expect(page.getByTestId('lives')).toHaveText('3');
+});
+
+test('a charged final drop wins and returning to a classic mission removes rave UI', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__, state = api.getState();
+    state.elapsed = 47.99; state.rave.beat = 95; state.rave.sync = 16;
+    state.rave.rings = []; state.asteroids = []; state.ship.invulnerable = 5;
+    api.setState(state); api.advance();
+  });
+  await expect(page.getByRole('heading', { name: 'Вы зажгли эту орбиту' })).toBeVisible();
+  await expect(page.getByTestId('game-status')).toHaveText('Миссия выполнена');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('suspended');
+  await page.getByRole('combobox', { name: 'Миссия' }).selectOption('first-flight');
+  await expect(page.locator('#rave-hud')).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic');
+});
+
+test('rave remains playable without Web Audio and fits a narrow screen', async ({ page }) => {
+  await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Световой ритм' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

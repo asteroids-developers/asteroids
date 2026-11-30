@@ -3,9 +3,12 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { RAVE } from './game/rave.js';
+import { createRaveUi } from './rave-ui.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
+const raveUi = createRaveUi(canvas);
 const overlay = document.querySelector('#overlay');
 const startButton = document.querySelector('#start');
 const pauseButton = document.querySelector('#pause');
@@ -59,7 +62,13 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
-  if (state.rally) {
+  raveUi.update(state);
+  if (state.rave) {
+    objective.textContent = 'Наберите 16 попаданий в ритм и доживите до дропа';
+    objectiveProgress.textContent = state.rave.sync + ' / ' + RAVE.syncRequired + ' в ритм · ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    missionProgress.max = state.settings.durationSeconds;
+    missionProgress.value = state.elapsed;
+  } else if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
     rallyStage.textContent = stages[rally.phase];
@@ -91,6 +100,7 @@ function updateHud() {
 }
 
 function finish() {
+  raveUi.setPlaying(false);
   missionPicker.disabled = false;
   mode = 'ended';
   held.clear();
@@ -104,6 +114,11 @@ function finish() {
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
+  if (state.rave) {
+    overlayTitle.textContent = won ? 'Вы зажгли эту орбиту' : 'Ритм ещё можно поймать';
+    overlayCopy.textContent = (won ? 'Финальный дроп пережит. ' : state.rave.reason === 'no-sync' ? 'До финала долетели, но нужно 16 точных ударов. Отпускайте пробел между битами. ' : 'Басовые кольца и астероиды оказались быстрее. Точный удар даёт короткий щит. ')
+      + 'В ритм: ' + state.rave.sync + '. Лучшее комбо: ' + state.rave.bestCombo + '. Очки: ' + state.score + '.';
+  }
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
   pauseButton.disabled = true;
   overlay.hidden = false;
@@ -126,6 +141,8 @@ function start() {
   pauseButton.disabled = false;
   pauseButton.textContent = 'Пауза';
   status.textContent = 'Полёт идёт';
+  if (state.rave) raveUi.start();
+  else raveUi.setPlaying(false);
   updateHud();
   canvas.focus();
 }
@@ -137,6 +154,7 @@ function togglePause() {
   accumulator = 0;
   pauseButton.textContent = mode === 'paused' ? 'Продолжить' : 'Пауза';
   status.textContent = mode === 'paused' ? 'Пауза' : 'Полёт идёт';
+  if (state.rave) raveUi.setPlaying(mode === 'playing');
   if (mode === 'playing') canvas.focus();
 }
 
@@ -145,12 +163,14 @@ function updateMissionBriefing() {
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  if (settings.mode === 'orbit-rave') document.querySelector('#mission-difficulty').textContent = '120 BPM · ' + settings.durationSeconds + ' с';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }
 
 missionPicker.addEventListener('change', () => {
+  raveUi.setPlaying(false);
   settings = missions.find(mission => mission.id === missionPicker.value);
   state = createGame(settings);
   mode = 'ready';
@@ -205,6 +225,7 @@ if (import.meta.env.MODE === 'test') {
   window.__ASTEROIDS_TEST__ = {
     getState: () => structuredClone(state),
     setState: value => { state = structuredClone(value); updateHud(); },
-    advance: () => advance({}, 1 / 60),
+    advance: controls => advance(controls ?? {}, 1 / 60),
+    getAudioState: () => raveUi.audio.getState(),
   };
 }

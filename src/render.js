@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { renderRaveBackdrop, renderRaveShield } from './rave-render.js';
 
 const PALETTES = {
   classic: {
@@ -12,6 +13,11 @@ const PALETTES = {
     rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
     ship: '#fff0fa', shipFill: '#ed2595',
   },
+  rave: {
+    background: '#1e1032', grid: '#4e2b68', star: '#dbb5f8', faintStar: '#684b80',
+    rock: '#a0dce1', rockFill: '#23425d88', shot: '#ffdda1', flame: '#df9cfc',
+    ship: '#fff2d0', shipFill: '#af59c7',
+  },
 };
 
 export function createRenderer(canvas) {
@@ -20,6 +26,7 @@ export function createRenderer(canvas) {
   canvas.width = WORLD.width * dpr;
   canvas.height = WORLD.height * dpr;
   ctx.scale(dpr, dpr);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function wrapped(body, draw, repeat = true) {
     for (const dx of repeat ? [-WORLD.width, 0, WORLD.width] : [0]) {
@@ -37,22 +44,25 @@ export function createRenderer(canvas) {
     const palette = PALETTES[theme] || PALETTES.classic;
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    ctx.strokeStyle = palette.grid;
-    ctx.lineWidth = 0.5;
-    for (let x = 0; x < WORLD.width; x += 80) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
-    }
-    for (let y = 0; y < WORLD.height; y += 80) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
-    }
-    for (let i = 0; i < 65; i++) {
-      ctx.fillStyle = i % 4 === 0 ? palette.star : palette.faintStar;
-      const x = (i * 137.3) % WORLD.width;
-      const y = (i * 97.7) % WORLD.height;
-      ctx.fillRect(x, y, 1.5, 1.5);
-      if (theme === 'pink' && i % 4 === 0) {
-        ctx.fillRect(x - 3, y, 7.5, 1.5);
-        ctx.fillRect(x, y - 3, 1.5, 7.5);
+    if (state.rave) renderRaveBackdrop(ctx, state, reducedMotion);
+    else {
+      ctx.strokeStyle = palette.grid;
+      ctx.lineWidth = 0.5;
+      for (let x = 0; x < WORLD.width; x += 80) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
+      }
+      for (let y = 0; y < WORLD.height; y += 80) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
+      }
+      for (let i = 0; i < 65; i++) {
+        ctx.fillStyle = i % 4 === 0 ? palette.star : palette.faintStar;
+        const x = (i * 137.3) % WORLD.width;
+        const y = (i * 97.7) % WORLD.height;
+        ctx.fillRect(x, y, 1.5, 1.5);
+        if (theme === 'pink' && i % 4 === 0) {
+          ctx.fillRect(x - 3, y, 7.5, 1.5);
+          ctx.fillRect(x, y - 3, 1.5, 7.5);
+        }
       }
     }
     if (state.rally) {
@@ -104,11 +114,11 @@ export function createRenderer(canvas) {
           if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.closePath(); ctx.fill(); ctx.stroke();
-      }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      }, !['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode));
     }
     ctx.fillStyle = palette.shot;
     for (const shot of state.bullets) {
-      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode));
     }
     if (state.ufo) {
       wrapped(state.ufo, () => {
@@ -123,6 +133,7 @@ export function createRenderer(canvas) {
     for (const shot of state.enemyBullets) {
       ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
     }
+    if (state.rave) renderRaveShield(ctx, state);
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
     wrapped(state.ship, () => {
@@ -142,6 +153,6 @@ export function createRenderer(canvas) {
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11); ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
       ctx.fill(); ctx.stroke();
-    }, !['survival', 'dream-rally'].includes(state.settings.mode));
+    }, !['survival', 'dream-rally', 'orbit-rave'].includes(state.settings.mode));
   };
 }

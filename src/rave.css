@@ -1,0 +1,28 @@
+:root[data-theme="rave"] { --muted: #c5a9d9; --line: #624775; --mint: #f0b5e7; background: #241336; }
+[data-theme="rave"] body { background: radial-gradient(ellipse at 15% 15%, #63336955, transparent 60%), #241336; }
+[data-theme="rave"] .flight-panel { background: #29183e; border-color: #7d568d; }
+[data-theme="rave"] .objective-strip { background: #382148; }
+[data-theme="rave"] .arena { background: #1e1032; }
+[data-theme="rave"] .overlay { background: #271239cc; }
+[data-theme="rave"] .overlay p { color: #e2cce9; }
+[data-theme="rave"] .primary { background: #f1c6df; color: #31143b; }
+[data-theme="rave"] .primary:hover { background: #ffe2f1; }
+[data-theme="rave"] .quiet, [data-theme="rave"] select { background: #402953; color: #f5e4f8; border-color: #8e6fa1; }
+[data-theme="rave"] .quiet:hover:not(:disabled) { background: #5b3d72; }
+[data-theme="rave"] .score-guide { background: #40295355; }
+[data-theme="rave"] kbd { color: #f5e4f8; background: #402953; border-color: #8e6fa1; }
+[data-theme="rave"] .control-row { color: #e2cce9; }
+.rave-hud { display: flex; align-items: center; flex-wrap: wrap; gap: 18px 24px; padding: 16px 22px; border-top: 1px solid var(--line); }
+.rave-beat { display: flex; align-items: center; gap: 12px; }
+.rave-beat > span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #e7a4ef; color: #fff0d0; background: rgb(223 132 229 / calc(var(--beat, 1) * 0.4)); }
+.rave-beat strong { display: block; font-size: 14px; color: #f9e2a8; }
+.rave-beat small, .rave-combo > span { display: block; font-size: 10px; color: var(--muted); }
+.rave-charge { flex: 1; min-width: 150px; font-size: 11px; color: #dec3e9; }
+.rave-charge > span { display: flex; justify-content: space-between; gap: 12px; }
+.rave-charge b { color: #f9e2a8; font-variant-numeric: tabular-nums; }
+.rave-charge-track { height: 6px; background: #624775; border-radius: 6px; margin-top: 8px; overflow: hidden; }
+.rave-charge-track i { display: block; height: 100%; width: 0; background: #a2dedc; }
+.rave-combo strong { color: #f6d68e; font: 800 24px/1.2 system-ui; }
+.rave-combo small { display: block; color: #a2dedc; font-size: 10px; }
+.rave-hud .quiet { font-size: 11px; }
+@media (max-width: 560px) { .rave-hud { padding: 12px; gap: 14px; } .rave-charge { min-width: 125px; } .rave-hud .quiet { width: 100%; } }
