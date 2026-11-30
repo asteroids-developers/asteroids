@@ -63,6 +63,17 @@ test('a queued short press fires even when the physical key is already released'
   assert.equal(idle.bullets.length, 3);
 });
 
+test('pointer aiming applies before an on-beat impulse and a queued triple shot', () => {
+  const state = game();
+  const next = stepGame(state, { firePressed: true, thrust: true,
+    pointer: { x: state.ship.x + 100, y: state.ship.y } }, 1 / 60);
+  assert.equal(next.ship.angle, 0);
+  assert.ok(next.ship.vx > 100);
+  assert.equal(next.rave.sync, 1);
+  assert.equal(next.bullets.length, 3);
+  assert.ok(next.bullets.every(shot => shot.vx > 0));
+});
+
 test('the reported eight-frame spam without movement cannot charge or win the mission', () => {
   let state = game(), maxCharge = 0;
   for (let frame = 0; frame <= 2880 && state.status === 'playing'; frame++) {
