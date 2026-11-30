@@ -81,6 +81,7 @@ test('last-life collision at the deadline displays defeat rather than victory', 
 for (const { mission, prefix } of [
   { mission: 'short-dash', prefix: 'Продержитесь ' },
   { mission: 'uninvited-guest', prefix: 'Переживите атаку НЛО · ' },
+  { mission: 'block-rift', prefix: 'Переживите атаку Стража · ' },
 ]) {
   test(`survival duration uses an invariant seconds unit in ${mission}`, async ({ page }) => {
     await page.goto('/?mission=' + mission);

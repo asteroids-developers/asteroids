@@ -10,7 +10,7 @@ test('Block Rift uses the voxel theme, scores Guard hits and resets on replay', 
   await expect(root).toHaveAttribute('data-theme', 'voxel');
   await expect(page.locator('#field-label')).toHaveText('КУБЫ');
   await expect(page.getByTestId('field-value')).toHaveText('5');
-  await expect(page.getByTestId('objective')).toHaveText('Переживите атаку Стража · 45 секунд');
+  await expect(page.getByTestId('objective')).toHaveText('Переживите атаку Стража · 45 с');
   await expect(page.getByTestId('objective-progress')).toHaveText('Осталось 45 с · Стражей сбито: 0');
   await expect(page.locator('.flash-warning')).toBeHidden();
 
