@@ -272,7 +272,7 @@ function start() {
   updateHud();
 }
 
-function setPaused(paused) {
+function setPaused(paused, { focusCanvas = true } = {}) {
   mode = paused ? 'paused' : 'playing';
   held.clear();
   accumulator = 0;
@@ -281,7 +281,7 @@ function setPaused(paused) {
   pauseButton.disabled = false;
   pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
   status.textContent = paused ? 'Пауза' : suspendedMission ? 'Погоня идёт' : 'Полёт идёт';
-  if (document.hasFocus()) canvas.focus({ preventScroll: true });
+  if (focusCanvas && document.hasFocus()) canvas.focus({ preventScroll: true });
 }
 
 function togglePause() {
@@ -361,7 +361,9 @@ switchButton.addEventListener('click', () => {
   updateHud();
   if (mode === 'ready') startButton.focus({ preventScroll: true });
 });
-skinPicker.addEventListener('focus', () => held.clear());
+skinPicker.addEventListener('focus', () => {
+  if (mode === 'playing') setPaused(true, { focusCanvas: false });
+});
 skinPicker.addEventListener('change', () => {
   selectedSkin = getShipSkin(skinPicker.value).id;
   held.clear();

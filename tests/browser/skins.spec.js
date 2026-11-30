@@ -114,7 +114,7 @@ test('a failed storage write does not undo the selected skin', async ({ page }) 
   await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
 });
 
-test('focusing the skin picker clears thrust and its keys do not steer or fire', async ({ page }) => {
+test('focusing the skin picker pauses the flight and resume returns control', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
@@ -128,17 +128,22 @@ test('focusing the skin picker clears thrust and its keys do not steer or fire',
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.vx)).toBeGreaterThan(10);
   const picker = page.getByLabel('Скин корабля', { exact: true });
   await picker.focus();
-  const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  const paused = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await picker.selectOption('polaris');
   await expect(picker).toHaveValue('polaris');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Escape');
-  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed)).toBeGreaterThan(before.elapsed + 0.2);
-  const after = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
-  expect(after.ship.vx).toBeLessThanOrEqual(before.ship.vx);
-  expect(after.ship.angle).toBe(before.ship.angle);
-  expect(after.bullets).toEqual([]);
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('KeyD');
+  await page.keyboard.press('KeyP');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(paused);
+  await page.keyboard.up('KeyW');
+
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+  await expect(page.locator('#game')).toBeFocused();
+  await page.keyboard.down('KeyW');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.vx)).toBeGreaterThan(paused.ship.vx + 10);
   await page.keyboard.up('KeyW');
 });
 
