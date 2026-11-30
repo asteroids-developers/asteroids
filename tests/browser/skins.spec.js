@@ -163,3 +163,15 @@ test('the hangar remains usable in a narrow viewport', async ({ page }) => {
   await expect(picker).toHaveValue('orchid');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+
+test('hangar is hidden while playing as an asteroid and restored on return', async ({ page }) => {
+  await page.goto('/');
+  const picker = page.getByLabel('Скин корабля', { exact: true });
+  await picker.selectOption('orchid');
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveValue('orchid');
+});
