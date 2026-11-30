@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://www.youtube.com/embed/**', route => route.fulfill({ contentType: 'text/html', body: '' }));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -29,6 +30,70 @@ test('keyboard thrust and firing update the game state', async ({ page }) => {
   await page.keyboard.down('Space');
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().bullets.length)).toBeGreaterThan(0);
   await page.keyboard.up('Space');
+});
+
+test('keyboard scheme is the default and turns the ship', async ({ page }) => {
+  await expect(page.getByLabel('Схема')).toHaveValue('keys');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle)).toBeGreaterThan(-1.4);
+  await page.keyboard.up('ArrowRight');
+});
+
+test('cursor scheme aims the ship at the pointer and ignores the turn keys', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await expect(page.locator('#turn-pointer')).toBeVisible();
+  await expect(page.locator('#turn-keys')).toBeHidden();
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  const canvas = page.locator('#game');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle)).toBeCloseTo(0, 1);
+  await page.keyboard.down('ArrowRight');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.keyboard.up('ArrowRight');
+  expect(Math.abs(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle))).toBeLessThan(0.01);
+});
+
+test('the pointer aim keeps up with the field after a scroll', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  const angle = () => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle);
+  await expect.poll(angle).toBeCloseTo(0, 1);
+  // The cursor stays put, but the field slides under it.
+  await page.mouse.wheel(0, 120);
+  await expect.poll(angle).toBeGreaterThan(0.15);
+});
+
+test('leaving the window releases the pointer aim', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  const angle = () => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle);
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect.poll(angle).toBeCloseTo(0, 1);
+  const before = await angle();
+  // A moving ship would drift off a stale aim line; a released pointer keeps the heading.
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.ship.vy = 160;
+    api.setState(state);
+    // Walking out of the window ends without a final pointermove, only a boundary event.
+    document.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: null }));
+  });
+  await settle();
+  expect(Math.abs((await angle()) - before)).toBeLessThan(0.01);
+  // A pointer that is inside the page but outside the field is ignored as well.
+  await page.mouse.move(box.x + box.width * 0.8, 5);
+  await settle();
+  expect(Math.abs((await angle()) - before)).toBeLessThan(0.01);
 });
 
 test('pause freezes the simulation and resumes through the button', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { WORLD, RADII, toroidalDistance } from './world.js';
+import { crossesGravityCore } from './gravity.js';
 
 const SAFE_DISTANCE = 180;
 const GAP = 12;
@@ -22,8 +23,9 @@ export function makeAsteroid(state, x, y, size) {
   };
 }
 
-function separated(position, positions, ship) {
+function separated(position, positions, ship, gravityEnabled) {
   return toroidalDistance(position, ship) >= SAFE_DISTANCE
+    && (!gravityEnabled || !crossesGravityCore(position, position, RADII[3] + GAP))
     && positions.every(other => toroidalDistance(position, other) >= RADII[3] * 2 + GAP);
 }
 
@@ -35,7 +37,7 @@ function positionsForWave(state, count) {
       x: margin + random(state) * (WORLD.width - 2 * margin),
       y: margin + random(state) * (WORLD.height - 2 * margin),
     };
-    if (separated(position, positions, state.ship)) positions.push(position);
+    if (separated(position, positions, state.ship, state.settings.gravityEnabled)) positions.push(position);
   }
   if (positions.length === count) return positions;
 
@@ -45,7 +47,7 @@ function positionsForWave(state, count) {
   for (let row = 0; row < 5; row++) {
     for (let column = 0; column < 8; column++) {
       const position = { x: (column + 0.5) * WORLD.width / 8, y: (row + 0.5) * WORLD.height / 5 };
-      if (toroidalDistance(position, state.ship) >= SAFE_DISTANCE) grid.push(position);
+      if (separated(position, [], state.ship, state.settings.gravityEnabled)) grid.push(position);
     }
   }
   for (let i = grid.length - 1; i > 0; i--) {

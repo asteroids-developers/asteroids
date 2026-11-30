@@ -39,6 +39,32 @@ test('ship wraps around the world', () => {
   assert.ok(stepGame(game, {}, 0.02).ship.x < 10);
 });
 
+test('pointer aiming turns the ship toward the cursor and overrides keys', () => {
+  const game = scene();
+  const east = stepGame(game, { pointer: { x: 780, y: 320 }, left: true }, 1 / 60);
+  assert.equal(east.ship.angle, 0);
+  assert.equal(east.ship.vx, 0, 'aiming must not add velocity');
+  assert.equal(stepGame(game, { pointer: { x: 480, y: 20 } }, 1 / 60).ship.angle, -Math.PI / 2);
+  assert.equal(stepGame(game, { pointer: { x: 480, y: 480 } }, 1 / 60).ship.angle, Math.PI / 2);
+});
+
+test('a cursor on the ship or invalid coordinates keeps the keyboard usable', () => {
+  const game = scene();
+  game.ship.angle = 1;
+  const onShip = stepGame(game, { pointer: { x: game.ship.x, y: game.ship.y } }, 1 / 60);
+  assert.equal(onShip.ship.angle, 1);
+  const invalid = stepGame(game, { pointer: { x: NaN, y: 10 }, right: true }, 1 / 60);
+  assert.ok(Number.isFinite(invalid.ship.angle));
+  assert.ok(Math.abs(invalid.ship.angle - (1 + 3.6 / 60)) < 1e-12);
+});
+
+test('shots fire along the pointer heading', () => {
+  const next = stepGame(scene(), { pointer: { x: 480, y: 0 }, fire: true }, 1 / 60);
+  assert.equal(next.bullets.length, 1);
+  assert.ok(next.bullets[0].vy < -500);
+  assert.ok(Math.abs(next.bullets[0].vx) < 1e-6);
+});
+
 test('firing has a cooldown and expired bullets disappear', () => {
   let game = stepGame(scene(), { fire: true }, 0.01);
   assert.equal(game.bullets.length, 1);
