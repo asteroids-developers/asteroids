@@ -1,6 +1,7 @@
 import { WORLD, RADII } from './game/core.js';
 import { drawTowField } from './tow-render.js';
 import { RALLY } from './game/rally.js';
+import { renderDesktop } from './render-desktop.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
@@ -141,6 +142,7 @@ export function createRenderer(canvas) {
   }
 
   return function render(state, thrust = false, theme = 'classic') {
+    if (state.desktop) return renderDesktop(ctx, state, thrust);
     const palette = PALETTES[theme] || PALETTES.classic;
     const voxel = theme === 'voxel';
     const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);

@@ -4,9 +4,12 @@ import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { TOW } from './game/tow.js';
 import { RALLY } from './game/rally.js';
+import { createDesktopUi } from './desktop-ui.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
+
+const desktopUi = createDesktopUi();
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -116,6 +119,7 @@ function enemyAttack() {
 
 function updateHud() {
   if (suspendedMission) {
+    desktopUi.update(state);
     const remaining = state.settings.durationSeconds - state.elapsed;
     escapeCountdown.textContent = Math.ceil(remaining) + ' с';
     missionProgress.value = remaining;
@@ -191,6 +195,7 @@ function updateHud() {
     objective.textContent = 'Продержитесь как можно дольше';
     objectiveProgress.textContent = 'Волна ' + state.wave;
   }
+  desktopUi.update(state);
 }
 
 function showMissionResult(won) {
@@ -229,6 +234,7 @@ function showResult() {
   pauseButton.disabled = true;
   pauseButton.textContent = 'Пауза';
   overlay.hidden = false;
+  desktopUi.finish(state);
   startButton.focus();
 }
 
@@ -292,6 +298,7 @@ function updateMissionBriefing() {
   switchButton.textContent = suspendedMission ? 'Вернуться к миссии' : 'Сыграть наоборот';
   canvas.setAttribute('aria-label', suspendedMission ? 'Игровое поле. Вы — астероид. Стрелки или WASD — движение.' : flightAriaLabel);
   if (suspendedMission) {
+    desktopUi.briefing({ mode: ESCAPE_MODE });
     document.documentElement.dataset.theme = 'classic';
     document.querySelector('#mission-title').textContent = 'За астероид';
     document.querySelector('#mission-description').textContent = 'Корабль целится в вашу текущую позицию. Когда он выстрелит, смените курс.';
@@ -314,6 +321,8 @@ function updateMissionBriefing() {
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'space-tow' ? '3 капсулы · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'space-tow' ? ' E — взять или отпустить трос.' : ''));
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
+  desktopUi.briefing(settings);
+  if (settings.mode === 'desktop-chaos') document.querySelector('#mission-difficulty').textContent = 'Окна + босс · ' + settings.durationSeconds + ' с';
   overlayCopy.textContent = settings.gravityEnabled
     ? 'Выживите ' + settings.durationSeconds + ' с. Обходите ядро по касательной; кольцо предупредит об усилении притяжения.'
     : settings.description;

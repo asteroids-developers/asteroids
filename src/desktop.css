@@ -1,0 +1,39 @@
+:root[data-theme="desktop"] { color-scheme: light; color: #202b40; background: #bdd6d8; --muted: #465b6a; --line: #809aab; --mint: #243d8c; font-family: "Trebuchet MS", Verdana, sans-serif; }
+[data-theme="desktop"] body { background: #bdd6d8; }
+[data-theme="desktop"] .title-dot { color: #bd3559; }
+[data-theme="desktop"] .flight-panel { border-radius: 0; border: 2px solid #758598; box-shadow: 6px 6px 0 #567887; background: #d7d4cd; }
+[data-theme="desktop"] .telemetry { background: #d7d4cd; border-bottom-color: #758598; }
+[data-theme="desktop"] .stat output { color: #243d8c; }
+[data-theme="desktop"] .objective-strip { background: #f2f1e8; }
+[data-theme="desktop"] .objective-summary span { color: #243d8c; }
+[data-theme="desktop"] .arena { background: #086d75; }
+[data-theme="desktop"] .overlay { background: #086d7577; backdrop-filter: blur(2px); }
+[data-theme="desktop"] .overlay-card { max-width: 480px; padding: 22px; border: 2px solid #fff; border-right-color: #596778; border-bottom-color: #596778; background: #d7d4cd; box-shadow: 5px 5px 0 #123b4d77; }
+[data-theme="desktop"] .overlay-card .eyebrow { color: #243d8c; letter-spacing: 0; }
+[data-theme="desktop"] .overlay h2 { font-family: "Trebuchet MS", Verdana, sans-serif; font-size: clamp(22px, 2.5vw, 31px); }
+[data-theme="desktop"] .overlay p { color: #304256; font-size: 13px; line-height: 1.6; }
+[data-theme="desktop"][data-desktop-state="gameover"] .overlay { background: #17358d; backdrop-filter: none; }
+[data-theme="desktop"][data-desktop-state="gameover"] .overlay-card { color: #fff; background: transparent; border: none; box-shadow: none; }
+[data-theme="desktop"][data-desktop-state="gameover"] .overlay-card .eyebrow,
+[data-theme="desktop"][data-desktop-state="gameover"] .overlay p { color: #f2f5ff; font-family: monospace; }
+[data-theme="desktop"][data-desktop-state="gameover"] .primary { background: #f2f5ff; color: #17358d; }
+[data-theme="desktop"] .primary { color: #fff; background: #243d8c; border-radius: 0; }
+[data-theme="desktop"] .primary:hover { background: #3554af; }
+[data-theme="desktop"] .quiet { background: #f2f1e8; color: #243d8c; border-radius: 0; border: 1px solid #758598; }
+[data-theme="desktop"] .quiet:hover:not(:disabled) { background: #fff; }
+[data-theme="desktop"] select, [data-theme="desktop"] kbd { color: #202b40; background: #f2f1e8; border-color: #758598; border-radius: 0; }
+[data-theme="desktop"] .control-row { color: #304256; }
+[data-theme="desktop"] .score-guide { display: none; }
+[data-theme="desktop"] .page-footer, [data-theme="desktop"] .page-footer a { color: #465b6a; }
+[data-theme="desktop"] .edition-number { color: #243d8c; }
+[data-theme="desktop"] .status-dot, [data-theme="desktop"] .beacon { background: #243d8c; box-shadow: none; border-radius: 0; }
+#desktop-hud { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; padding: 13px 20px; color: #304256; background: #f2f1e8; border-top: 1px solid #809aab; font: 12px/1.4 "Trebuchet MS", Verdana, sans-serif; }
+#desktop-hud > strong { color: #243d8c; }
+#desktop-hud > [data-desktop="shortcut"] { text-align: right; }
+#desktop-hud > [data-desktop="notice"] { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  [data-theme="desktop"] .overlay-card { padding: 13px; }
+  [data-theme="desktop"] .overlay p { font-size: 10px; line-height: 1.4; margin-bottom: 12px; }
+  [data-theme="desktop"] .overlay h2 { font-size: 21px; margin-bottom: 8px; }
+  #desktop-hud { padding: 12px; gap: 7px; font-size: 11px; }
+}

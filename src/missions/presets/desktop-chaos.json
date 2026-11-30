@@ -1,0 +1,12 @@
+{
+  "id": "desktop-chaos",
+  "title": "OrbitOS 95: не отвечает",
+  "description": "Космос завис. Закройте 12 окон: попадание в × закрывает сразу, в корпус — за три выстрела. Shift принудительно закрывает окна рядом. Затем победите Диспетчер задач: стреляйте в «Завершить» между сканированиями. На перезагрузку 120 секунд.",
+  "seed": 1995,
+  "asteroidCount": 5,
+  "asteroidSpeed": 0.65,
+  "mode": "desktop-chaos",
+  "durationSeconds": 120,
+  "spawnIntervalSeconds": 2.4,
+  "theme": "desktop"
+}
