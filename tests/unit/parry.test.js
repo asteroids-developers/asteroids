@@ -157,6 +157,7 @@ test('no extra waves, no early clear victory and no parry state in old modes', (
   assert.equal(state.wave, 1); assert.equal(state.asteroids.length, 0); assert.equal(state.status, 'playing');
   assert.equal(createGame().parry, undefined);
   assert.throws(() => createGame({ mode: 'parry-duel' }));
+  assert.throws(() => createGame({ mode: 'asteroid-escape', ufoEnabled: true }));
 });
 
 // Complete mission from its actual preset using only legal inputs: no scene edits,

@@ -13,7 +13,7 @@ export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
-  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && !['survival', 'parry-duel', ESCAPE_MODE].includes(mode))) throw new TypeError('UFO requires survival or parry-duel mode and a boolean flag');
+  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && !['survival', 'parry-duel'].includes(mode))) throw new TypeError('UFO requires survival or parry-duel mode and a boolean flag');
   if (!['waves', 'clear', 'survival', 'dream-rally', 'parry-duel', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
