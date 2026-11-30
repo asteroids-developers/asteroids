@@ -32,3 +32,16 @@ test('a finished flight permits choosing a different mission', async ({ page }) 
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect(page.getByTestId('lives')).toHaveText('3');
 });
+
+test('the selected mission survives a reload and keeps other URL parameters', async ({ page }) => {
+  await page.goto('/?mission=first-flight&lang=ru#game');
+  const picker = page.getByLabel('Миссия', { exact: true });
+  await picker.selectOption('rock-garden');
+  await page.reload();
+  await expect(picker).toHaveValue('rock-garden');
+  await expect(page.getByRole('heading', { name: 'Плотный пояс', exact: true })).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.searchParams.get('mission')).toBe('rock-garden');
+  expect(url.searchParams.get('lang')).toBe('ru');
+  expect(url.hash).toBe('#game');
+});
