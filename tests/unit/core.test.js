@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, stepGame, WORLD } from '../../src/game/core.js';
+import { createGame, stepGame, WORLD, RADII, toroidalDistance } from '../../src/game/core.js';
+import { MAX_HEALTH, MEDKIT_RADIUS } from '../../src/game/medkits.js';
 
 const rock = (id, x, y, size = 1) => ({ id, x, y, vx: 0, vy: 0, size, angle: 0, spin: 0 });
 const bullet = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, ttl: 1 });
@@ -108,24 +109,81 @@ test('collisions account for opposite world edges', () => {
   assert.equal(stepGame(game, {}, 0.01).score, 100);
 });
 
-test('one contact costs one life and respawn is briefly invulnerable', () => {
+test('asteroid hits cost one health each and only empty health costs a life', () => {
   const game = scene();
-  game.asteroids[0].x = game.ship.x;
-  game.asteroids[0].y = game.ship.y;
+  game.ship.x = 100;
+  game.ship.y = 100;
+  game.asteroids.push(rock(102, game.ship.x, game.ship.y));
   const hit = stepGame(game, {}, 0.01);
-  assert.equal(hit.lives, 2);
+  assert.equal(game.ship.health, MAX_HEALTH);
+  assert.equal(hit.ship.health, 2);
+  assert.equal(hit.lives, 3);
+  assert.equal(hit.ship.x, 100);
   assert.ok(hit.ship.invulnerable > 0);
-  assert.equal(stepGame(hit, {}, 0.01).lives, 2);
+  assert.equal(stepGame(hit, {}, 0.01).ship.health, 2);
+
+  hit.ship.invulnerable = 0;
+  const secondHit = stepGame(hit, {}, 0.01);
+  assert.equal(secondHit.ship.health, 1);
+  assert.equal(secondHit.lives, 3);
+  secondHit.ship.invulnerable = 0;
+  const respawned = stepGame(secondHit, {}, 0.01);
+  assert.equal(respawned.lives, 2);
+  assert.equal(respawned.ship.health, MAX_HEALTH);
+  assert.equal(respawned.ship.x, WORLD.width / 2);
+  assert.ok(respawned.ship.invulnerable > 0);
+});
+
+test('medkits are picked up across an edge at damaged and full health', () => {
+  for (const health of [MAX_HEALTH - 1, MAX_HEALTH]) {
+    const game = scene();
+    game.lives = 2;
+    game.ship.x = 1;
+    game.ship.health = health;
+    const distant = { x: 300, y: 200 };
+    game.medkits.items = [{ x: WORLD.width - 1, y: game.ship.y }, distant];
+
+    const next = stepGame(game, {}, 0.01);
+    assert.equal(next.ship.health, MAX_HEALTH);
+    assert.equal(next.lives, 2);
+    assert.deepEqual(next.medkits.items, [distant]);
+    assert.equal(game.medkits.items.length, 2);
+  }
+});
+
+test('medkits start scattered in open space and replenish one at a time', () => {
+  const game = createGame({ seed: 42, asteroidCount: 30 });
+  assert.equal(game.medkits.items.length, 3);
+  for (const [index, kit] of game.medkits.items.entries()) {
+    assert.ok(kit.x > MEDKIT_RADIUS && kit.x < WORLD.width - MEDKIT_RADIUS);
+    assert.ok(kit.y > MEDKIT_RADIUS && kit.y < WORLD.height - MEDKIT_RADIUS);
+    assert.ok(toroidalDistance(kit, game.ship) >= 100);
+    assert.ok(game.medkits.items.slice(index + 1).every(other => toroidalDistance(kit, other) >= 100));
+    assert.ok(game.asteroids.every(asteroid =>
+      toroidalDistance(kit, asteroid) > RADII[asteroid.size] + MEDKIT_RADIUS));
+  }
+  game.medkits.items = [];
+  game.medkits.spawnCountdown = 0.02;
+  const waiting = stepGame(game, {}, 0.01);
+  assert.equal(waiting.medkits.items.length, 0);
+  const replenished = stepGame(waiting, {}, 0.01);
+  assert.equal(replenished.medkits.items.length, 1);
+  assert.equal(replenished.rng, game.rng);
+  assert.equal(stepGame(replenished, {}, 0.01).medkits.items.length, 1);
 });
 
 test('last life ends the game and further updates do nothing', () => {
   const game = scene();
   game.lives = 1;
+  game.ship.health = 1;
   game.asteroids[0].x = game.ship.x;
   game.asteroids[0].y = game.ship.y;
+  game.medkits.items = [{ x: game.ship.x, y: game.ship.y }];
   const ended = stepGame(game, {}, 0.01);
   assert.equal(ended.status, 'gameover');
   assert.equal(ended.lives, 0);
+  assert.equal(ended.ship.health, 0);
+  assert.equal(ended.medkits.items.length, 1);
   assert.deepEqual(stepGame(ended, { thrust: true, fire: true }, 0.05), ended);
   assert.equal(createGame().lives, 3);
   assert.equal(createGame().score, 0);
@@ -185,8 +243,9 @@ test('in the belt only an on-seam hit can send a fragment back toward the ship',
   assert.ok(normal.asteroids.every(piece => piece.vx < 0));
   game.bullets = [bullet(50, 140, 100)];
   let split = stepGame(game, {}, 0.01);
-  for (let i = 0; i < 100 && split.lives === 3; i++) split = stepGame(split);
-  assert.equal(split.lives, 2);
+  for (let i = 0; i < 100 && split.ship.health === MAX_HEALTH; i++) split = stepGame(split);
+  assert.equal(split.ship.health, MAX_HEALTH - 1);
+  assert.equal(split.lives, 3);
 });
 
 test('a diagonal seam uses the visible copy of a rock at the world edge', () => {

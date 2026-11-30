@@ -46,10 +46,13 @@ test('a shield absorbs a hit and repeated contacts cannot consume it again immed
   const first = stepGame(game, {}, 0.01);
   assert.equal(first.rally.shields, 1);
   assert.equal(first.lives, 3);
+  assert.equal(first.ship.health, 3);
   assert.equal(stepGame(first, {}, 0.01).rally.shields, 1);
   first.ship.invulnerable = 0;
   first.rally.shields = 0;
-  assert.equal(stepGame(first, {}, 0.01).lives, 2);
+  const unshielded = stepGame(first, {}, 0.01);
+  assert.equal(unshielded.lives, 3);
+  assert.equal(unshielded.ship.health, 2);
 });
 
 test('dash is fast, protects against collision, and requires cooldown plus a new key press', () => {
@@ -100,6 +103,30 @@ test('laser warning is harmless; active beam hits and dash can cross it', () => 
   assert.equal(stepGame(game, { dash: true }, 0.01).lives, 3);
 });
 
+test('a laser takes priority over an asteroid hit in the same step', () => {
+  const game = rally();
+  game.asteroids = [rock(game)];
+  game.rally.phase = 'storm';
+  game.rally.hazards = [{ y: game.ship.y, age: -0.02 }];
+  const beforeActivation = stepGame(game, {}, 0.01);
+  assert.equal(beforeActivation.lives, 3);
+  assert.equal(beforeActivation.ship.health, 2);
+
+  const simultaneousHit = stepGame(game, {}, 0.02);
+  assert.equal(simultaneousHit.lives, 2);
+  assert.equal(simultaneousHit.ship.health, 3);
+
+  game.rally.shields = 2;
+  const shielded = stepGame(game, {}, 0.02);
+  assert.equal(shielded.rally.shields, 1);
+  assert.equal(shielded.lives, 3);
+  assert.equal(shielded.ship.health, 3);
+
+  game.rally.shields = 0;
+  game.lives = 1;
+  assert.equal(stepGame(game, {}, 0.02).status, 'gameover');
+});
+
 test('time running out or a last-life collision takes precedence over entering the gate', () => {
   for (const cause of ['timeout', 'collision']) {
     const game = rally();
@@ -108,7 +135,7 @@ test('time running out or a last-life collision takes precedence over entering t
     game.ship.y = RALLY.gate.y;
     game.asteroids = [];
     if (cause === 'timeout') game.elapsed = 89.99;
-    else { game.lives = 1; game.asteroids = [rock(game)]; }
+    else { game.lives = 1; game.ship.health = 1; game.asteroids = [rock(game)]; }
     const lost = stepGame(game, {}, 0.02);
     assert.equal(lost.status, 'gameover');
     if (cause === 'timeout') { assert.equal(lost.elapsed, 90); assert.equal(lost.rally.reason, 'timeout'); }

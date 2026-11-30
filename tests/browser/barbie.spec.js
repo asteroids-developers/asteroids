@@ -69,6 +69,7 @@ test('Barbie mission can lose, and switching missions restores the classic appea
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
     state.lives = 1;
+    state.ship.health = 1;
     state.ship.invulnerable = 0;
     state.asteroids = [{ id: 100, x: state.ship.x, y: state.ship.y,
       vx: 0, vy: 0, size: 3, angle: 0, spin: 0 }];

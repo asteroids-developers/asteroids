@@ -131,6 +131,7 @@ test('timeout and last ship damage beat final delivery; respawn keeps cargo prog
   assert.equal(timed.elapsed, 90); assert.equal(timed.status, 'gameover');
   assert.equal(timed.tow.reason, 'timeout'); assert.equal(timed.tow.deliveredIds.length, 2);
   s.elapsed = 0; s.lives = 1; s.asteroids = [rock(100, 160, 320)];
+  s.ship.health = 1;
   assert.equal(stepGame(s).status, 'gameover');
   s.lives = 3; s.tow.tetherId = s.tow.cargo[0].id; s.tow.cargo[0].x = 250;
   s.tow.cargo[0].hp = 2;
@@ -138,6 +139,11 @@ test('timeout and last ship damage beat final delivery; respawn keeps cargo prog
   assert.equal(respawned.lives, 2); assert.equal(respawned.ship.x, 160);
   assert.equal(respawned.ship.invulnerable, 2); assert.equal(respawned.tow.tetherId, null);
   assert.equal(respawned.tow.cargo[0].hp, 2); assert.equal(respawned.tow.deliveredIds.length, 2);
+
+  s.ship.health = 3;
+  const damaged = stepGame(s);
+  assert.equal(damaged.ship.health, 2); assert.equal(damaged.lives, 3);
+  assert.equal(damaged.tow.tetherId, null);
 });
 
 test('the actual preset can deliver all cargo using only steering, thrust and E in a continuous run', () => {

@@ -20,11 +20,32 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 .beacon, .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); display: inline-block; box-shadow: 0 0 12px #8bf2c050; flex: 0 0 auto; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 24px; }
 .flight-panel { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0d1521; }
-.telemetry { min-height: 86px; display: flex; align-items: center; gap: 34px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.telemetry { min-height: 86px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 34px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .stat { display: grid; gap: 6px; }
 .stat > span { color: var(--muted); font: 10px ui-monospace, monospace; letter-spacing: .12em; }
 .stat output { color: #eef5f8; font: 28px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .stat:first-child output { color: var(--mint); min-width: 76px; }
+.health-stat { grid-template-columns: 1fr auto; align-items: center; width: 132px; }
+.health-stat .health-value { font-size: 16px; }
+.health-stat .health-value[data-low-health] { color: #ff9292; }
+.health-meter {
+  --health-fill: #64f2ba;
+  --health-track: #30445a;
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: var(--health-track);
+  accent-color: var(--health-fill);
+}
+.health-value[data-low-health] + .health-meter { --health-fill: #ff9292; }
+.health-meter::-webkit-meter-bar { height: 100%; border: 0; border-radius: 0; background: var(--health-track); }
+.health-meter::-webkit-meter-optimum-value { background: var(--health-fill); }
+.health-meter::-moz-meter-bar { background: var(--health-fill); }
 .flight-status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
 .flash-warning {
   display: flex;
@@ -228,9 +249,10 @@ select { width: 100%; color: #e5edf3; background: #142132; border: 1px solid #34
   .shell { padding: 26px 12px 18px; }
   .masthead { margin-bottom: 22px; }
   .edition { display: none; }
-  .telemetry { min-height: 75px; padding: 12px; gap: 22px; flex-wrap: wrap; }
+  .telemetry { min-height: 75px; padding: 12px; gap: 10px 16px; }
   .stat output { font-size: 22px; }
   .stat:first-child output { min-width: 44px; }
+  .health-stat { width: 110px; }
   .flight-status { font-size: 10px; }
   .overlay p { font-size: 11px; margin-bottom: 15px; }
   .overlay h2 { margin-bottom: 10px; font-size: 25px; }
@@ -240,6 +262,13 @@ select { width: 100%; color: #e5edf3; background: #142132; border: 1px solid #34
   .controls { border-top: 1px solid var(--line); padding-top: 20px; }
   .flight-footer { padding: 8px 12px; }
   .page-footer { font-size: 8px; }
+}
+@media (max-width: 420px) {
+  .flight-status { flex-basis: 100%; }
+}
+@media (max-width: 360px) {
+  .telemetry { column-gap: 8px; }
+  .health-stat { width: 96px; }
 }
 
 .objective-strip { padding: 13px 24px 11px; border-bottom: 1px solid var(--line); background: #111d2a; }

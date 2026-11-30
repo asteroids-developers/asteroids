@@ -94,6 +94,7 @@ test('losing the last life takes precedence over a timer victory', () => {
   const game = createGame({ mode: 'survival', durationSeconds: 1 });
   game.elapsed = 0.98;
   game.lives = 1;
+  game.ship.health = 1;
   game.asteroids = [rock(100, game.ship.x, game.ship.y, 3)];
   const lost = stepGame(game, {}, 0.05);
   assert.equal(lost.status, 'gameover');

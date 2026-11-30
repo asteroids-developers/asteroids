@@ -7,6 +7,7 @@ import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
+import { MAX_HEALTH } from './game/medkits.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -23,6 +24,8 @@ const score = document.querySelector('[data-testid="score"]');
 const bestScore = document.querySelector('[data-testid="best-score"]');
 const highScores = createHighScores();
 const lives = document.querySelector('[data-testid="lives"]');
+const health = document.querySelector('[data-testid="health"]');
+const healthMeter = document.querySelector('#health-meter');
 const fieldValue = document.querySelector('[data-testid="field-value"]');
 const fieldLabel = document.querySelector('#field-label');
 const objective = document.querySelector('[data-testid="objective"]');
@@ -123,6 +126,12 @@ function updateHud() {
   }
   score.textContent = state.score;
   lives.textContent = state.lives;
+  const healthText = `${state.ship.health}/${MAX_HEALTH}`;
+  if (health.textContent !== healthText) {
+    health.textContent = healthText;
+    health.toggleAttribute('data-low-health', state.ship.health <= 1);
+  }
+  if (healthMeter.value !== state.ship.health) healthMeter.value = state.ship.health;
   const legacy = state.settings.mode === 'waves';
   const voxel = settings.theme === 'voxel';
   fieldLabel.textContent = legacy ? 'ВОЛНА' : voxel ? 'КУБЫ' : 'АСТЕРОИДЫ';
@@ -404,6 +413,7 @@ function frame(timestamp) {
   render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme);
   requestAnimationFrame(frame);
 }
+healthMeter.max = MAX_HEALTH;
 updateMissionBriefing();
 updateControlScheme();
 updateHud();
