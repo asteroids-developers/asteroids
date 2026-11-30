@@ -34,7 +34,8 @@ export function prepareDesktop(state, input, dt) {
   if (input.dash && !desktop.shortcutHeld && desktop.shortcutCooldown <= 0) {
     desktop.shortcutCooldown = DESKTOP.shortcutSeconds;
     desktop.flash = 0.5;
-    for (const rock of [...state.asteroids]) {
+    // The renderer paints later windows on top, so they receive the shot first.
+    for (const rock of [...state.asteroids].reverse()) {
       if (toroidalDistance(rock, state.ship) <= DESKTOP.shortcutRadius) closeWindow(state, rock);
     }
     state.ship.invulnerable = Math.max(state.ship.invulnerable, 0.5);

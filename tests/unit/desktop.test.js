@@ -57,6 +57,30 @@ test('body hits need three bullets and never split a window into asteroid fragme
   assert.equal(state.desktop.directCloses, 0);
 });
 
+test('overlapping windows receive shots in the same front-to-back order as their drawing', () => {
+  for (const shift of [0, 520]) {
+    const x = value => (value + shift) % WORLD.width;
+    const state = scene();
+    state.asteroids = [windowAt(100, x(440), 300), windowAt(101, x(400), 300)];
+    state.bullets = [shotAt(102, x(438), 278)];
+    const closed = stepGame(state, {}, 1 / 60);
+    assert.deepEqual(closed.asteroids.map(rock => rock.id), [100]);
+    assert.equal(closed.asteroids[0].desktopHits, undefined);
+    assert.equal(closed.desktop.directCloses, 1);
+    assert.equal(closed.score, 150);
+
+    // Reverse the drawing order: the same position is now the top window's body,
+    // so it must absorb the shot instead of activating the covered close button.
+    state.asteroids.reverse();
+    const covered = stepGame(state, {}, 1 / 60);
+    assert.equal(covered.asteroids.length, 2);
+    assert.equal(covered.asteroids[0].desktopHits, undefined);
+    assert.equal(covered.asteroids[1].desktopHits, 1);
+    assert.equal(covered.desktop.directCloses, 0);
+    assert.equal(covered.score, 0);
+  }
+});
+
 test('force quit uses toroidal distance, gives protection and needs release plus cooldown', () => {
   let state = scene();
   state.ship.x = 5;
