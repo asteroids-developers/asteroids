@@ -5,47 +5,15 @@ import { RALLY } from './game/rally.js';
 const PALETTES = {
   classic: {
     background: '#080e18', grid: '#172538', star: '#597287', faintStar: '#2e4052',
-    breastOutline: '#ffceba', breastFill: '#ce8577', areola: '#904e54',
-    shot: '#ffd29a', flame: '#ffbc7c',
+    rock: '#8ba3b8', rockFill: '#14223699', shot: '#ffd29a', flame: '#ffbc7c',
     ship: '#8bf2c0', shipFill: '#163c33',
   },
   pink: {
     background: '#200d29', grid: '#42203f', star: '#ffd0ed', faintStar: '#955482',
-    breastOutline: '#ffdaec', breastFill: '#ea91b9', areola: '#ad497d',
-    shot: '#fff0aa', flame: '#ffb5e1',
+    rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
     ship: '#fff0fa', shipFill: '#ed2595',
   },
 };
-
-function drawBreasts(ctx, radius, palette) {
-  // The outline is drawn in a 40-unit-wide frame and scales with the collision radius.
-  ctx.scale(radius / 20, radius / 20);
-  ctx.lineWidth = 1.4;
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = palette.breastFill;
-  ctx.strokeStyle = palette.breastOutline;
-  ctx.beginPath();
-  ctx.moveTo(-13, -13);
-  ctx.quadraticCurveTo(0, -6, 13, -13);
-  ctx.bezierCurveTo(13, -8, 19, -4, 19, 2);
-  ctx.bezierCurveTo(19, 13, 5, 17, 0, 6);
-  ctx.bezierCurveTo(-5, 17, -19, 13, -19, 2);
-  ctx.bezierCurveTo(-19, -4, -13, -8, -13, -13);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(0, 6);
-  ctx.quadraticCurveTo(-1.5, 2, 0, -2);
-  ctx.stroke();
-  ctx.fillStyle = palette.areola;
-  for (const x of [-11, 11]) {
-    ctx.beginPath();
-    ctx.ellipse(x, 5, 3.4, 2.6, -Math.sign(x) * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -124,8 +92,29 @@ export function createRenderer(canvas) {
     }
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
-      wrapped(rock, () => drawBreasts(ctx, RADII[rock.size], palette),
-        !['survival', 'dream-rally'].includes(state.settings.mode));
+      wrapped(rock, () => {
+        ctx.strokeStyle = palette.rock;
+        ctx.fillStyle = palette.rockFill;
+        ctx.beginPath();
+        for (let vertex = 0; vertex <= 10; vertex++) {
+          const n = vertex % 10;
+          const angle = n / 10 * Math.PI * 2;
+          const radius = RADII[rock.size] * (0.84 + Math.sin(rock.id * 7 + n * 13) * 0.15);
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (rock.size === 3) {
+          ctx.clip();
+          ctx.strokeStyle = palette.shot;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-RADII[3], 0); ctx.lineTo(-15, 0); ctx.lineTo(-7, -3);
+          ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
+          ctx.stroke();
+        }
+      }, !['survival', 'dream-rally'].includes(state.settings.mode));
     }
     ctx.fillStyle = palette.shot;
     for (const shot of state.bullets) {
