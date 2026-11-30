@@ -90,3 +90,16 @@ test('mission selection clears the tactical display and fits 390 px', async ({ p
   await expect(hud(page)).toBeHidden();
   expect(Object.hasOwn(await readState(page), 'timeScale')).toBe(false);
 });
+
+
+test('switching to asteroid escape hides tactical pace and returning restores it', async ({ page }) => {
+  await page.goto('/?mission=time-waits');
+  await expect(hud(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(hud(page)).toBeHidden();
+  expect((await readState(page)).settings.mode).toBe('asteroid-escape');
+  expect(Object.hasOwn(await readState(page), 'timeScale')).toBe(false);
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(hud(page)).toContainText('×0,08');
+  expect((await readState(page)).settings.mode).toBe('tactical-clear');
+});
