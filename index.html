@@ -26,6 +26,10 @@
           <div class="objective-summary"><strong data-testid="objective">Очистите одну волну</strong><span data-testid="objective-progress">Попадания: 0 / 21</span></div>
           <progress id="mission-progress" aria-label="Прогресс миссии" max="21" value="0"></progress>
         </div>
+        <div id="time-hud" class="time-hud" data-testid="time-hud" hidden>
+          <span>ВРЕМЯ <strong id="time-rate">×0,08</strong></span>
+          <span id="time-hint">только поворот</span>
+        </div>
         <div class="arena">
           <canvas id="game" width="960" height="640" tabindex="0" aria-label="Игровое поле. Стрелки или WASD — движение, пробел — огонь.">Для игры нужен браузер с поддержкой Canvas.</canvas>
           <section id="overlay" class="overlay" aria-labelledby="overlay-title">

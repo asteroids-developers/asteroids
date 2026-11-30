@@ -17,6 +17,9 @@ const fieldLabel = document.querySelector('#field-label');
 const objective = document.querySelector('[data-testid="objective"]');
 const objectiveProgress = document.querySelector('[data-testid="objective-progress"]');
 const missionProgress = document.querySelector('#mission-progress');
+const timeHud = document.querySelector('#time-hud');
+const timeRate = document.querySelector('#time-rate');
+const timeHint = document.querySelector('#time-hint');
 const rallyHud = document.querySelector('#rally-hud');
 const rallyStage = document.querySelector('#rally-stage');
 const overlayTitle = document.querySelector('#overlay-title');
@@ -54,6 +57,13 @@ function input() {
 function updateHud() {
   score.textContent = state.score;
   lives.textContent = state.lives;
+  timeHud.hidden = state.settings.mode !== 'tactical-clear';
+  if (!timeHud.hidden) {
+    const slow = state.timeScale < 1;
+    timeHud.dataset.pace = slow ? 'slow' : 'full';
+    timeRate.textContent = slow ? '×0,08' : '×1';
+    timeHint.textContent = slow ? 'только поворот' : 'тяга/огонь';
+  }
   const legacy = state.settings.mode === 'waves';
   fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
@@ -73,7 +83,7 @@ function updateHud() {
     objectiveProgress.textContent = 'До закрытия: ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.settings.durationSeconds - state.elapsed;
-  } else if (state.settings.mode === 'clear') {
+  } else if (['clear', 'tactical-clear'].includes(state.settings.mode)) {
     const total = state.settings.asteroidCount * 7;
     objective.textContent = 'Очистите одну волну';
     objectiveProgress.textContent = 'Попадания: ' + state.destroyed + ' / ' + total;
@@ -144,7 +154,7 @@ function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'tactical-clear' ? 'Время в ваших руках' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();

@@ -113,3 +113,12 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+/* The time ruler changes length with the world speed, with a text equivalent. */
+.time-hud { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 24px 14px; border-bottom: 4px solid #86cce8; background: #102434; color: #cceefb; position: relative; }
+.time-hud::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 8%; height: 4px; background: #f7d28e; }
+.time-hud[data-pace="full"]::after { width: 100%; }
+.time-hud strong { font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; margin-left: 10px; }
+.time-hud > span:first-child { font-size: 11px; }
+.time-hud > span:last-child { font-size: 12px; }
+@media (max-width: 560px) { .time-hud { padding: 8px 12px 11px; } .time-hud strong { font-size: 24px; } }
