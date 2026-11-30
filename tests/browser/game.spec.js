@@ -43,6 +43,46 @@ test('pause freezes the simulation and resumes through the button', async ({ pag
   await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
 });
 
+for (const key of ['KeyP', 'Space', 'Enter']) {
+  test(`${key} toggles pause once when the pause button has focus`, async ({ page }) => {
+    await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+    const pause = page.locator('#pause');
+    await pause.focus();
+    await page.keyboard.press(key);
+    await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+    await expect(pause).toBeFocused();
+    const elapsed = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed)).toBe(elapsed);
+
+    await page.keyboard.press(key);
+    await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+    await expect(page.locator('#game')).toBeFocused();
+  });
+}
+
+test('pause shortcut ignores repeats and preserves mission picker keyboard input', async ({ page }) => {
+  const picker = page.getByRole('combobox', { name: 'Миссия' });
+  await picker.focus();
+  // Native selects open on the first arrow press on macOS; Enter commits it.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(picker).not.toHaveValue('first-flight');
+  const title = await picker.locator('option:checked').textContent();
+  await expect(page.locator('#mission-title')).toHaveText(title);
+  await expect(page.getByTestId('game-status')).toHaveText('Ожидание старта');
+
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  await page.keyboard.down('KeyP');
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+  // A held key emits repeated keydowns; it must not immediately pause again.
+  await page.keyboard.down('KeyP');
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+  await page.keyboard.up('KeyP');
+});
+
 test('a reproducible hit updates score in the DOM', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
