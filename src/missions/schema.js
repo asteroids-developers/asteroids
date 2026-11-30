@@ -16,12 +16,13 @@ export function validateMission(value) {
   if (value.mode === ESCAPE_MODE) throw new TypeError('asteroid escape is a standalone mode, not a mission preset');
   validateSettings(value);
   const theme = value.theme === undefined ? 'classic' : value.theme;
-  if (!['classic', 'pink'].includes(theme)) throw new TypeError('unknown mission theme');
+  if (!['classic', 'pink', 'voxel'].includes(theme)) throw new TypeError('unknown mission theme');
   return Object.freeze({
     id: value.id, title: value.title.trim(), description: value.description.trim(),
     seed: value.seed, asteroidCount: value.asteroidCount, asteroidSpeed: value.asteroidSpeed,
     mode: value.mode ?? 'waves',
     ufoEnabled: value.ufoEnabled ?? false,
+    gravityEnabled: value.gravityEnabled ?? false,
     durationSeconds: value.durationSeconds ?? 60,
     spawnIntervalSeconds: value.spawnIntervalSeconds ?? 1.25,
     theme,

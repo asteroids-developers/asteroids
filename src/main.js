@@ -4,6 +4,7 @@ import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { TOW } from './game/tow.js';
 import { RALLY } from './game/rally.js';
+import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
 
@@ -29,9 +30,16 @@ const objectiveProgress = document.querySelector('[data-testid="objective-progre
 const missionProgress = document.querySelector('#mission-progress');
 const rallyHud = document.querySelector('#rally-hud');
 const rallyStage = document.querySelector('#rally-stage');
+const gravityHud = document.querySelector('#gravity-hud');
+const gravityStatus = document.querySelector('#gravity-status');
+const gravityAbsorbed = document.querySelector('#gravity-absorbed');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
+const controlScheme = document.querySelector('#control-scheme');
+const turnKeys = document.querySelector('#turn-keys');
+const turnPointer = document.querySelector('#turn-pointer');
+const controlNote = document.querySelector('#control-note');
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -51,6 +59,36 @@ let suspendedMission = null;
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
+// Last client coordinates of the pointer: the field can move under it after a
+// scroll or resize, so the logical aim point is recomputed for every input.
+let pointerClient = null;
+let pointerAim = false;
+
+// The scheme is a preference, not part of a run: it may change mid-flight.
+function updateControlScheme() {
+  pointerAim = controlScheme.value === 'pointer';
+  turnKeys.hidden = pointerAim;
+  turnPointer.hidden = !pointerAim;
+  controlNote.textContent = pointerAim
+    ? 'Курсор над полем задаёт курс, W — тяга. Корабль проходит сквозь края поля.'
+    : 'Также: A/D — поворот, W — тяга. Корабль проходит сквозь края поля.';
+  if (pointerAim) pointerClient = null;
+  // Changing the scheme during a flight must not leave keyboard focus in the menu.
+  if (mode === 'playing') canvas.focus();
+}
+
+function trackPointer(event) {
+  pointerClient = { x: event.clientX, y: event.clientY };
+}
+
+function pointerTarget() {
+  if (!pointerAim || !pointerClient) return undefined;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return undefined;
+  const x = (pointerClient.x - rect.left) * WORLD.width / rect.width;
+  const y = (pointerClient.y - rect.top) * WORLD.height / rect.height;
+  return x >= 0 && x <= WORLD.width && y >= 0 && y <= WORLD.height ? { x, y } : undefined;
+}
 
 function input() {
   const left = held.has('ArrowLeft') || held.has('KeyA');
@@ -60,11 +98,18 @@ function input() {
     return { left, right, up, down: held.has('ArrowDown') || held.has('KeyS') };
   }
   return {
-    left, right, thrust: up,
+    left: !pointerAim && left,
+    right: !pointerAim && right,
+    pointer: pointerTarget(),
+    thrust: up,
     fire: held.has('Space'),
     tow: held.has('KeyE'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
+}
+
+function enemyAttack() {
+  return settings.theme === 'voxel' ? 'атаку Стража' : 'атаку НЛО';
 }
 
 function updateHud() {
@@ -77,15 +122,28 @@ function updateHud() {
   score.textContent = state.score;
   lives.textContent = state.lives;
   const legacy = state.settings.mode === 'waves';
-  fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
+  const voxel = settings.theme === 'voxel';
+  fieldLabel.textContent = legacy ? 'ВОЛНА' : voxel ? 'КУБЫ' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
+  gravityHud.hidden = !state.gravity;
+  if (state.gravity) {
+    const phase = gravityPhase(state.elapsed);
+    const remaining = Math.ceil(GRAVITY.period - state.elapsed % GRAVITY.period);
+    gravityHud.dataset.phase = phase;
+    const gravityMessage = phase === 'surge' ? 'ВСПЛЕСК · ПРИТЯЖЕНИЕ ×1,8'
+      : phase === 'warning' ? 'ВНИМАНИЕ · ВСПЛЕСК ЧЕРЕЗ ' + remaining + ' с'
+      : 'ДО ВСПЛЕСКА · ' + remaining + ' с';
+    if (gravityStatus.textContent !== gravityMessage) gravityStatus.textContent = gravityMessage;
+    gravityAbsorbed.textContent = state.gravity.absorbed;
+  }
   document.querySelector('#tow-hud').hidden = !state.tow;
   if (state.tow) {
     const cargo = state.tow.cargo.find(c => c.id === state.tow.tetherId);
+    const cargoSpeed = cargo ? Math.hypot(cargo.vx, cargo.vy) : 0;
     document.querySelector('#tow-cargo-status').textContent = cargo
-      ? 'На тросе: №' + cargo.label + ' · ' + Math.round(Math.hypot(cargo.vx, cargo.vy)) + ' px/с (док ≤ ' + TOW.deliverySpeed + ')'
+      ? 'На тросе: №' + cargo.label + ' · ' + cargoSpeed.toFixed(1).replace('.', ',') + ' px/с · ' + (cargoSpeed > TOW.deliverySpeed ? 'Слишком быстро' : 'Скорость для дока') + ' (≤ ' + TOW.deliverySpeed + ')'
       : 'Трос свободен · E, чтобы взять груз';
     document.querySelector('#tow-cargo-health').textContent = [1, 2, 3].map(label => {
       const c = state.tow.cargo.find(item => item.label === label);
@@ -119,8 +177,12 @@ function updateHud() {
     missionProgress.max = total;
     missionProgress.value = state.destroyed;
   } else if (state.settings.mode === 'survival') {
-    objective.textContent = (state.settings.ufoEnabled ? 'Переживите атаку НЛО · ' : 'Продержитесь ') + state.settings.durationSeconds + ' секунд';
-    objectiveProgress.textContent = 'Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с' + (state.settings.ufoEnabled ? ' · НЛО сбито: ' + state.ufosDestroyed : '');
+    const timeLeft = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
+    const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
+    const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
+    objective.textContent = state.gravity ? 'Выживите у чёрной дыры · ' + state.settings.durationSeconds + ' с'
+      : survivalGoal + state.settings.durationSeconds + ' секунд';
+    objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
   } else {
@@ -133,7 +195,7 @@ function showMissionResult(won) {
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.tow ? (won ? 'Груз дома' : 'Эвакуация прервана') : state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
   overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
-  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
+  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
   overlayCopy.textContent = state.tow
     ? (won ? 'Все три капсулы доставлены. '
       : state.tow.reason === 'timeout' ? 'Время вышло. Заходите в док на малой скорости и отпускайте груз. '
@@ -176,7 +238,8 @@ function advance(controls = input(), dt = 1 / 60) {
   }
 }
 
-function start() {
+function startOiiaEffects() {
+  if (!suspendedMission && settings.theme === 'voxel') return;
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
@@ -192,6 +255,10 @@ function start() {
   if (oiiaTrack.paused) {
     oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
   }
+}
+
+function start() {
+  startOiiaEffects();
   missionPicker.disabled = true;
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
   setPaused(false);
@@ -228,6 +295,7 @@ function updateMissionBriefing() {
     document.querySelector('#flight-label').textContent = 'ЗА АСТЕРОИД';
     document.querySelector('#dash-control').hidden = true;
     rallyHud.hidden = true;
+    gravityHud.hidden = true;
     objective.textContent = 'Уклоняйтесь от выстрелов';
     objectiveProgress.textContent = 'До первого попадания';
     missionProgress.hidden = false;
@@ -236,12 +304,15 @@ function updateMissionBriefing() {
   }
   bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
+  if (settings.theme === 'voxel') oiiaTrack.pause();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'space-tow' ? '3 капсулы · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'space-tow' ? ' E — взять или отпустить трос.' : ''));
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
-  overlayCopy.textContent = settings.description;
+  overlayCopy.textContent = settings.gravityEnabled
+    ? 'Выживите ' + settings.durationSeconds + ' с. Обходите ядро по касательной; кольцо предупредит об усилении притяжения.'
+    : settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }
 
@@ -287,6 +358,17 @@ switchButton.addEventListener('click', () => {
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
+controlScheme.addEventListener('change', updateControlScheme);
+window.addEventListener('pointermove', trackPointer);
+// Touch has no hover: a tap also tells the ship where to look.
+window.addEventListener('pointerdown', trackPointer);
+// Leaving the window can end the movement without a final pointermove.
+const releasePointer = () => { pointerClient = null; };
+document.addEventListener('pointerout', event => {
+  if (event.relatedTarget === null) releasePointer();
+});
+document.addEventListener('pointerleave', releasePointer, true);
+document.addEventListener('pointercancel', releasePointer);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight']);
 const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
@@ -301,7 +383,7 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
-window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); held.clear(); });
+window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); held.clear(); pointerClient = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') togglePause(); });
 
 function frame(timestamp) {
@@ -318,6 +400,7 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();
+updateControlScheme();
 updateHud();
 requestAnimationFrame(frame);
 

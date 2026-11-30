@@ -25,6 +25,14 @@
   </div>
   <div class="oiia-tint" aria-hidden="true"></div>
   <audio id="oiia-track" src="/src/oiia-track.mp3" preload="none" loop></audio>
+  <aside class="video-panel" aria-label="Видео Subway Surfers">
+    <div class="video-heading">
+      <p class="eyebrow">ФОНОВОЕ ВИДЕО</p>
+      <h2>Subway Surfers</h2>
+      <a href="https://www.youtube.com/watch?v=QPW3XwBoQlw" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+    </div>
+    <iframe src="https://www.youtube.com/embed/QPW3XwBoQlw?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=QPW3XwBoQlw&amp;playsinline=1&amp;disablekb=1&amp;rel=0" title="Прохождение Subway Surfers" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  </aside>
   <main class="shell">
     <header class="masthead">
       <div><p class="eyebrow">AIDEV / ЛАБОРАТОРИЯ ПОЛЁТОВ</p><h1>ASTEROIDS<span class="title-dot">.</span></h1></div>
@@ -48,7 +56,7 @@
           <progress id="mission-progress" aria-label="Прогресс миссии" max="21" value="0"></progress>
         </div>
         <div class="arena">
-          <canvas id="game" width="960" height="640" tabindex="0" aria-label="Игровое поле. Стрелки или WASD — движение, пробел — огонь.">Для игры нужен браузер с поддержкой Canvas.</canvas>
+          <canvas id="game" width="960" height="640" tabindex="0" aria-label="Игровое поле. Стрелки или WASD — движение, пробел — огонь. В режиме курсора корабль смотрит на указатель.">Для игры нужен браузер с поддержкой Canvas.</canvas>
           <section id="overlay" class="overlay" aria-labelledby="overlay-title">
             <div class="overlay-card">
               <span id="overlay-tag" class="eyebrow">ПРЕДПОЛЁТНЫЙ БРИФИНГ</span>
@@ -70,6 +78,11 @@
           <span>РЫВОК <b id="rally-dash">SHIFT · ГОТОВ</b></span>
           <span>ЗАЛП <b id="rally-power">обычный</b></span>
         </div>
+        <div id="gravity-hud" class="gravity-hud" hidden>
+          <strong id="gravity-status" role="status">ДО ВСПЛЕСКА · 15 с</strong>
+          <span>ПОГЛОЩЕНО АСТЕРОИДОВ <b id="gravity-absorbed">0</b></span>
+          <span>ПРОЛЕТАЙТЕ ПО КАСАТЕЛЬНОЙ · ИЗБЕГАЙТЕ ЯДРА</span>
+        </div>
         <div class="flight-footer">
           <span id="flight-label">СЕКТОР 01 / УЧЕБНЫЙ ВЫЛЕТ</span>
           <div class="flight-actions">
@@ -89,14 +102,18 @@
         </section>
         <section class="controls">
           <p class="eyebrow">УПРАВЛЕНИЕ</p>
-          <div class="control-row mission-only"><span>Поворот</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+          <div class="control-row mission-only"><label for="control-scheme">Схема</label><select id="control-scheme">
+            <option value="keys">Клавиши</option>
+            <option value="pointer">Курсор мыши</option>
+          </select></div>
+          <div class="control-row mission-only"><span>Поворот</span><span id="turn-keys"><kbd>←</kbd> <kbd>→</kbd></span><span id="turn-pointer" hidden><kbd class="wide">Курсор</kbd></span></div>
           <div class="control-row mission-only"><span>Тяга</span><kbd>↑</kbd></div>
           <div class="control-row mission-only"><span>Огонь</span><kbd class="wide">Пробел</kbd></div>
           <div class="control-row escape-only"><span>Движение</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span></div>
           <div class="control-row"><span>Пауза</span><kbd>P</kbd></div>
           <div id="tow-control" class="control-row" hidden><span>Взять / отпустить трос</span><kbd>E</kbd></div>
           <div id="dash-control" class="control-row" hidden><span>Защитный рывок</span><kbd class="wide">Shift</kbd></div>
-          <p class="control-note mission-only">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
+          <p id="control-note" class="control-note mission-only">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
           <p class="control-note escape-only">Можно двигаться и клавишами WASD. Астероид и снаряды проходят сквозь края поля.</p>
         </section>
         <section class="score-guide mission-only">

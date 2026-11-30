@@ -110,3 +110,28 @@ test('an asteroid-escape detour preserves cargo and restores the towing controls
   await expect(page.getByTestId('game-status')).toHaveText('Пауза');
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
 });
+
+
+test('tow HUD distinguishes 80.4 from the inclusive 80 delivery limit', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/?mission=space-tow');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__, s = api.getState();
+    s.asteroids = [];
+    const c = s.tow.cargo[0]; c.x = 160; c.y = 320; c.vx = 80.4; c.vy = 0;
+    s.tow.tetherId = c.id;
+    api.setState(s);
+  });
+  await expect(page.locator('#tow-cargo-status')).toContainText('80,4 px/с · Слишком быстро');
+  await page.evaluate(() => window.__ASTEROIDS_TEST__.advance());
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().tow.deliveredIds.length)).toBe(0);
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__, s = api.getState();
+    s.tow.cargo[0].vx = 80; api.setState(s);
+  });
+  await expect(page.locator('#tow-cargo-status')).toContainText('80,0 px/с · Скорость для дока');
+  await page.evaluate(() => window.__ASTEROIDS_TEST__.advance());
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().tow.deliveredIds.length)).toBe(1);
+});
