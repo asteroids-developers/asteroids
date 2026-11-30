@@ -12,6 +12,16 @@ test('mission selection updates the briefing and the simulation', async ({ page 
   expect(settings).toEqual({ seed: 2026, asteroidCount: 8, asteroidSpeed: 1.6, mode: 'survival', durationSeconds: 60, spawnIntervalSeconds: 1.25, ufoEnabled: false });
 });
 
+test('keyboard mission selection updates the briefing', async ({ page }) => {
+  await page.goto('/');
+  const picker = page.getByLabel('Миссия', { exact: true });
+  await picker.press('Home');
+  await picker.press('ArrowDown');
+  const option = picker.locator('option').nth(1);
+  await expect(picker).toHaveValue(await option.getAttribute('value'));
+  await expect(page.locator('#mission-title')).toHaveText(await option.textContent());
+});
+
 test('a finished flight permits choosing a different mission', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
