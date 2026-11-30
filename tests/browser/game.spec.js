@@ -75,17 +75,24 @@ test('leaving the window releases the pointer aim', async ({ page }) => {
   const box = await page.locator('#game').boundingBox();
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
   const angle = () => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle);
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect.poll(angle).toBeCloseTo(0, 1);
+  const before = await angle();
   // A moving ship would drift off a stale aim line; a released pointer keeps the heading.
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
     state.ship.vy = 160;
     api.setState(state);
+    // Walking out of the window ends without a final pointermove, only a boundary event.
+    document.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: null }));
   });
-  await page.mouse.move(box.x + box.width * 0.8, -40);
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  expect(Math.abs(await angle())).toBeLessThan(0.01);
+  await settle();
+  expect(Math.abs((await angle()) - before)).toBeLessThan(0.01);
+  // A pointer that is inside the page but outside the field is ignored as well.
+  await page.mouse.move(box.x + box.width * 0.8, 5);
+  await settle();
+  expect(Math.abs((await angle()) - before)).toBeLessThan(0.01);
 });
 
 test('pause freezes the simulation and resumes through the button', async ({ page }) => {

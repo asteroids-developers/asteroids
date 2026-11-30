@@ -230,10 +230,12 @@ window.addEventListener('pointermove', trackPointer);
 // Touch has no hover: a tap also tells the ship where to look.
 window.addEventListener('pointerdown', trackPointer);
 // Leaving the window can end the movement without a final pointermove.
+const releasePointer = () => { pointerClient = null; };
 document.addEventListener('pointerout', event => {
-  if (event.relatedTarget === null) pointerClient = null;
+  if (event.relatedTarget === null) releasePointer();
 });
-document.addEventListener('pointercancel', () => { pointerClient = null; });
+document.addEventListener('pointerleave', releasePointer, true);
+document.addEventListener('pointercancel', releasePointer);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
 window.addEventListener('keydown', event => {
   if (event.target.closest?.('button, select, input, textarea, a')) return;
