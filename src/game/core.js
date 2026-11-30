@@ -2,6 +2,7 @@
 import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
+import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
@@ -12,7 +13,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -31,10 +32,11 @@ export function validateSettings({
 
 export function createGame({
   seed = 1, asteroidCount = 5, asteroidSpeed = 1, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = mode === ESCAPE_MODE ? ESCAPE_SECONDS : 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 } = {}) {
   const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled };
   validateSettings(settings);
+  if (mode === ESCAPE_MODE) return createEscapeGame(settings);
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
     spawnCountdown: spawnIntervalSeconds,
@@ -96,7 +98,18 @@ function steer(state, input, dt) {
   }
 }
 
-function resolveHits(state) {
+// The seam follows the local x axis of the rotating rock.
+function hitsSeam(rock, shot, wraps) {
+  let dx = shot.x - rock.x;
+  let dy = shot.y - rock.y;
+  if (wraps) {
+    dx -= WORLD.width * Math.round(dx / WORLD.width);
+    dy -= WORLD.height * Math.round(dy / WORLD.height);
+  }
+  return Math.abs(dy * Math.cos(rock.angle) - dx * Math.sin(rock.angle)) <= 6;
+}
+
+function resolveHits(state, wraps) {
   const destroyed = new Set();
   const spent = new Set();
   const fragments = [];
@@ -109,8 +122,16 @@ function resolveHits(state) {
       state.score += POINTS[rock.size];
       state.destroyed++;
       if (rock.size > 1) {
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
+        const alongSeam = rock.size === 3 && hitsSeam(rock, shot, wraps);
+        for (const sign of [-1, 1]) {
+          const piece = makeAsteroid(state, rock.x, rock.y, rock.size - 1);
+          if (alongSeam) {
+            const speed = Math.hypot(piece.vx, piece.vy);
+            piece.vx = sign * Math.cos(rock.angle) * speed;
+            piece.vy = sign * Math.sin(rock.angle) * speed;
+          }
+          fragments.push(piece);
+        }
       }
       break;
     }
@@ -147,6 +168,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (previous.status !== 'playing' || dt === 0) return previous;
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
+  if (state.settings.mode === ESCAPE_MODE) {
+    advanceEscape(state, input, dt);
+    return state;
+  }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
@@ -166,14 +191,15 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     }
     rock.angle += rock.spin * dt;
   }
-  if (survival) state.asteroids = state.asteroids.filter(rock => rock.x >= -RADII[rock.size]);
+  if (survival) state.asteroids = state.asteroids.filter(rock =>
+    rock.x >= -RADII[rock.size] && (rock.vx <= 0 || rock.x <= WORLD.width + RADII[rock.size]));
   for (const shot of state.bullets) {
     move(shot, dt);
     shot.ttl -= dt;
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
-  resolveHits(state);
+  resolveHits(state, !survival);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
   if (state.rally) {
