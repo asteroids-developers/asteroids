@@ -1,12 +1,11 @@
 # Защита main
 
-Настройки репозитория используют три активных ruleset.
+Участник с правом Write может слить свой или чужой PR при выполнении двух активных правил.
 
 | Правило | Требования | Исключения |
 |---|---|---|
 | [main-integrity](https://github.com/asteroids-developers/asteroids/rules/24071336) | PR, успешный `ci` от GitHub Actions, актуальная база, разрешённые обсуждения; запрет удаления и force push | Нет |
-| [main-review](https://github.com/asteroids-developers/asteroids/rules/24071338) | Одно актуальное одобрение участника с Write, сброс при изменении diff | Только KalininVD, только при слиянии PR |
-| [main-merge-owner](https://github.com/asteroids-developers/asteroids/rules/28343380) | Только KalininVD обновляет main через PR | KalininVD в режиме pull request |
+| [main-review](https://github.com/asteroids-developers/asteroids/rules/24071338) | Одно актуальное одобрение другого участника с Write, сброс при изменении diff | Только KalininVD, только при слиянии PR |
 
 CODEOWNERS запрашивает ревью у команды `seminar-reviewers`, когда PR готов
 к ревью.

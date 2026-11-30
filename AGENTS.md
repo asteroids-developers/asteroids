@@ -27,7 +27,8 @@ Before editing src/game/, read src/game/AGENTS.md.
 - Commit, push and PR operations must be covered by the user's request.
   Do not ask again when the request already authorizes the operation.
 - Student PRs need one current approval from another contributor with write access.
-- Only @KalininVD merges into main.
+- Contributors with write access may merge an approved PR, including their own,
+  after all main branch requirements pass.
 - A review bypass may be used only for PRs authored by KalininVD and only
   when their merge is authorized. CI must pass for the exact PR revision.
 - For seminar PR descriptions and submitted reviews, follow prepare-pr and
