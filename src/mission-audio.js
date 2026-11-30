@@ -1,13 +1,14 @@
 // Keep the existing OIIA soundtrack in regular missions; rave owns its own clock.
 export function createMissionAudio(track, rave) {
   return {
-    start(isRave) {
+    start(isRave, oiiaEnabled = true) {
       if (isRave) {
         track.pause();
         rave.start();
       } else {
         rave.setPlaying(false);
-        if (track.paused) track.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
+        if (!oiiaEnabled) track.pause();
+        else if (track.paused) track.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
       }
     },
     setPlaying(isRave, playing) {

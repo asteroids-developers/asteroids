@@ -42,3 +42,12 @@ test('selecting rave silences OIIA; returning to a classic mission preserves its
   audio.setPlaying(false, false);
   assert.equal(track.paused, false, 'regular mission audio keeps its existing pause behavior');
 });
+
+test('missions that explicitly disable OIIA remain silent instead of starting either soundtrack', () => {
+  const { track, rave, audio } = audioScene();
+  audio.start(false);
+  audio.start(false, false);
+  assert.equal(track.paused, true);
+  assert.equal(track.starts, 1);
+  assert.equal(rave.playing, false);
+});
