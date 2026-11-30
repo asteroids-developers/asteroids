@@ -47,6 +47,11 @@
         <div class="telemetry">
           <div class="stat mission-only"><span>ОЧКИ</span><output data-testid="score">0</output></div>
           <div class="stat mission-only"><span>ЖИЗНИ</span><output data-testid="lives">3</output></div>
+          <div class="stat mission-only health-stat">
+            <span id="health-label">ЗДОРОВЬЕ</span>
+            <output class="health-value" data-testid="health" aria-labelledby="health-label">3/3</output>
+            <meter id="health-meter" class="health-meter" aria-labelledby="health-label" min="0" max="3" value="3"></meter>
+          </div>
           <div class="stat mission-only"><span id="field-label">АСТЕРОИДЫ</span><output data-testid="field-value">3</output></div>
           <div class="stat escape-only"><span>ДО ПОБЕДЫ</span><b id="escape-countdown">30 с</b></div>
           <div class="flight-status"><span class="status-dot"></span><span data-testid="game-status" aria-live="polite">Ожидание старта</span></div>
@@ -114,7 +119,7 @@
           <div class="control-row"><span>Пауза</span><kbd>P</kbd></div>
           <div id="tow-control" class="control-row" hidden><span>Взять / отпустить трос</span><kbd>E</kbd></div>
           <div id="dash-control" class="control-row" hidden><span>Защитный рывок</span><kbd class="wide">Shift</kbd></div>
-          <p id="control-note" class="control-note mission-only">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
+          <p class="control-note mission-only"><span id="control-note">Также: A/D — поворот, W — тяга. Корабль проходит сквозь края поля.</span><br>Пролетите через зелёную аптечку с крестом, чтобы восстановить 1 HP.</p>
           <p class="control-note escape-only">Можно двигаться и клавишами WASD. Астероид и снаряды проходят сквозь края поля.</p>
         </section>
         <section class="score-guide mission-only">

@@ -125,13 +125,60 @@ test('a reproducible hit updates score in the DOM', async ({ page }) => {
   await expect(page.getByTestId('score')).toHaveText('100');
 });
 
-test('game over and restart reset score, lives and asteroid count', async ({ page }) => {
+async function flyThroughMedkit(page) {
+  const initialCount = await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    const [medkit] = state.medkits.items;
+    Object.assign(state.ship, { x: medkit.x, y: medkit.y + 64, vx: 0, vy: 0, angle: -Math.PI / 2 });
+    api.setState(state);
+    return state.medkits.items.length;
+  });
+  await page.keyboard.down('ArrowUp');
+  try {
+    await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().medkits.items.length)).toBe(initialCount - 1);
+  } finally {
+    await page.keyboard.up('ArrowUp');
+  }
+}
+
+test('asteroid damage and picking up a medkit update the health display', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  const health = page.getByTestId('health');
+  const healthMeter = page.getByRole('meter', { name: 'ЗДОРОВЬЕ' });
+  await expect(healthMeter).toBeVisible();
+  await expect(health).toHaveText('3/3');
+  await expect(healthMeter).toHaveJSProperty('value', 3);
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.asteroids = [{ id: 100, x: state.ship.x, y: state.ship.y, vx: 0, vy: 0, size: 3, angle: 0, spin: 0 }];
+    api.setState(state);
+    api.advance();
+  });
+  await expect(health).toHaveText('2/3');
+  await expect(healthMeter).toHaveJSProperty('value', 2);
+  await expect(page.getByTestId('lives')).toHaveText('3');
+
+  await flyThroughMedkit(page);
+  await expect(health).toHaveText('3/3');
+  await expect(healthMeter).toHaveJSProperty('value', 3);
+});
+
+test('a medkit disappears when the ship flies through it at full health', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await flyThroughMedkit(page);
+  await expect(page.getByRole('meter', { name: 'ЗДОРОВЬЕ' })).toHaveJSProperty('value', 3);
+});
+
+test('game over and restart reset score, lives, health and asteroid count', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
     state.lives = 1;
     state.score = 250;
+    state.ship.health = 1;
     state.ship.invulnerable = 0;
     state.asteroids = [{ id: 100, x: state.ship.x, y: state.ship.y, vx: 0, vy: 0, size: 3, angle: 0, spin: 0 }];
     api.setState(state);
@@ -139,14 +186,20 @@ test('game over and restart reset score, lives and asteroid count', async ({ pag
   });
   await expect(page.getByRole('heading', { name: 'Полёт завершён' })).toBeVisible();
   await expect(page.getByTestId('lives')).toHaveText('0');
+  await expect(page.getByTestId('health')).toHaveText('0/3');
+  const healthMeter = page.getByRole('meter', { name: 'ЗДОРОВЬЕ' });
+  await expect(healthMeter).toHaveJSProperty('value', 0);
   await page.getByRole('button', { name: 'Начать заново', exact: true }).click();
   await expect(page.getByTestId('score')).toHaveText('0');
   await expect(page.getByTestId('lives')).toHaveText('3');
+  await expect(page.getByTestId('health')).toHaveText('3/3');
+  await expect(healthMeter).toHaveJSProperty('value', 3);
   await expect(page.getByTestId('field-value')).toHaveText('3');
 });
 
 test('layout stays within a narrow viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole('meter', { name: 'ЗДОРОВЬЕ' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Начать полёт', exact: true })).toBeVisible();
 });

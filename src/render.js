@@ -4,6 +4,7 @@ import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
+import { MEDKIT_RADIUS } from './game/medkits.js';
 
 function drawGravity(ctx, elapsed) {
   const phase = gravityPhase(elapsed);
@@ -206,6 +207,18 @@ export function createRenderer(canvas) {
           ctx.stroke();
         }
       }, wraps);
+    }
+    for (const medkit of state.medkits.items) {
+      ctx.fillStyle = '#103829';
+      ctx.strokeStyle = '#64f2ba';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(medkit.x, medkit.y, MEDKIT_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#caffeb';
+      ctx.fillRect(medkit.x - 7, medkit.y - 2, 14, 4);
+      ctx.fillRect(medkit.x - 2, medkit.y - 7, 4, 14);
     }
     ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {

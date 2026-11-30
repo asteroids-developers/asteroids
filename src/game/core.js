@@ -1,14 +1,14 @@
 // Simulation uses seconds and logical pixels; browser rendering is a separate adapter.
-import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
+import { WORLD, RADII, SHIP_RADIUS, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
+import { createMedkits, updateMedkits, MAX_HEALTH } from './medkits.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { TOW, createTow, prepareTow, advanceTow } from './tow.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
-const SHIP_RADIUS = 12;
 const TURN_RATE = 3.6;
 // A cursor on the ship itself has no direction; below this distance keys take over.
 const AIM_DEADZONE = 4;
@@ -55,6 +55,7 @@ export function createGame({
   if (mode === 'space-tow') state.tow = createTow(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
+  state.medkits = createMedkits(state);
   return state;
 }
 
@@ -62,7 +63,7 @@ function newShip(mode) {
   return {
     x: mode === 'space-tow' ? TOW.dock.x : WORLD.width / 2,
     y: mode === 'space-tow' ? TOW.dock.y : WORLD.height / 2, vx: 0, vy: 0,
-    angle: -Math.PI / 2, cooldown: 0, invulnerable: 0,
+    angle: -Math.PI / 2, cooldown: 0, invulnerable: 0, health: MAX_HEALTH,
   };
 }
 
@@ -170,13 +171,16 @@ function resolveHits(state, wraps, coreHit) {
   state.asteroids = state.asteroids.filter(rock => !destroyed.has(rock.id)).concat(fragments);
   const enemyHit = resolveUfoHits(state);
   if (state.ship.invulnerable > 0) return;
+  if (enemyHit || coreHit) {
+    damageShip(state);
+    return;
+  }
   const hit = state.asteroids.some(rock =>
     distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
-  if (!hit && !enemyHit && !coreHit) return;
-  damageShip(state);
+  if (hit) damageShip(state, 1);
 }
 
-function damageShip(state) {
+function damageShip(state, damage = MAX_HEALTH) {
   if (state.status !== 'playing' || state.ship.invulnerable > 0) return;
   if (state.rally?.shields > 0) {
     state.rally.shields--;
@@ -184,6 +188,11 @@ function damageShip(state) {
     return;
   }
   if (state.tow) { state.tow.tetherId = null; state.tow.message = 'Трос отпущен после удара'; }
+  state.ship.health = Math.max(0, state.ship.health - damage);
+  if (state.ship.health > 0) {
+    state.ship.invulnerable = 2;
+    return;
+  }
   state.lives--;
   if (state.lives === 0) {
     state.status = 'gameover';
@@ -203,6 +212,8 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     advanceEscape(state, input, dt);
     return state;
   }
+  state.ship.health ??= MAX_HEALTH;
+  state.medkits ??= createMedkits(state);
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   const timed = survival || Boolean(state.tow);
   if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
@@ -246,6 +257,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state, !survival, coreHit);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  updateMedkits(state, dt);
   if (state.tow) { advanceTow(state, dt); return state; }
   if (state.rally) {
     advanceRally(state, dt, damageShip);

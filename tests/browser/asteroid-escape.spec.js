@@ -10,6 +10,8 @@ test.beforeEach(async ({ page }) => {
 
 test('a detour from a live flight preserves the mission and restores its controls', async ({ page }) => {
   await page.goto('/');
+  const health = page.getByRole('meter', { name: 'ЗДОРОВЬЕ' });
+  await expect(health).toBeVisible();
   await button(page, 'Начать полёт').click();
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;
@@ -25,6 +27,7 @@ test('a detour from a live flight preserves the mission and restores its control
   expect(flight.score).toBeGreaterThan(0);
   expect(flight.ship.vy).toBeLessThan(0);
   await button(page, 'Сыграть наоборот').click();
+  await expect(health).toBeHidden();
   await page.keyboard.up('KeyW');
   await page.clock.runFor(500);
   const briefing = await stateOf(page);
@@ -51,6 +54,7 @@ test('a detour from a live flight preserves the mission and restores its control
   await page.clock.runFor(1900);
   expect((await stateOf(page)).shots.length).toBeGreaterThan(0);
   await button(page, 'Вернуться к миссии').click();
+  await expect(health).toBeVisible();
   await expect(page.getByTestId('game-status')).toHaveText('Пауза');
   await page.clock.runFor(500);
   expect(await stateOf(page)).toEqual(flight);
