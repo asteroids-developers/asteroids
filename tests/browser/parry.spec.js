@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 async function openDuel(page) {
-  await page.clock.install();
+  // A fixed future pause avoids racing the runner's wall clock during load.
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.goto('/?mission=return-to-sender');
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(new Date('2026-11-30T12:01:00Z'));
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
 }
 
