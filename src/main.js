@@ -17,6 +17,7 @@ const flightAriaLabel = canvas.getAttribute('aria-label');
 const oiiaTrack = document.querySelector('#oiia-track');
 oiiaTrack.volume = 0.35;
 const status = document.querySelector('[data-testid="game-status"]');
+const weaponStatus = document.querySelector('#weapon-status');
 const score = document.querySelector('[data-testid="score"]');
 const bestScore = document.querySelector('[data-testid="best-score"]');
 const highScores = createHighScores();
@@ -115,6 +116,9 @@ function updateHud() {
   }
   score.textContent = state.score;
   lives.textContent = state.lives;
+  const weaponMessage = state.status === 'playing' && state.ship.fireDisabledUntil > state.elapsed
+    ? 'Оружие отключено' : '';
+  if (weaponStatus.textContent !== weaponMessage) weaponStatus.textContent = weaponMessage;
   const legacy = state.settings.mode === 'waves';
   const voxel = settings.theme === 'voxel';
   fieldLabel.textContent = legacy ? 'ВОЛНА' : voxel ? 'КУБЫ' : 'АСТЕРОИДЫ';

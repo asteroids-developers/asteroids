@@ -26,6 +26,18 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 .stat output { color: #eef5f8; font: 28px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .stat:first-child output { color: var(--mint); min-width: 76px; }
 .flight-status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+#weapon-status:not(:empty) {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  padding: 6px 10px;
+  border: 1px solid #787dcd;
+  border-radius: 6px;
+  background: #152947;
+  color: #d3eaff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
 .flash-warning {
   display: flex;
   align-items: center;

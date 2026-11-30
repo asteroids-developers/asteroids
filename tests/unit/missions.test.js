@@ -32,6 +32,14 @@ test('empty catalogs and duplicate identifiers are rejected', () => {
   assert.throws(() => loadMissions([fixture, { ...fixture, title: 'Другое имя' }]), /duplicate/i);
 });
 
+test('Storm Belt enables asteroid aliens through the mission contract', () => {
+  const mission = validateMission(presets().find(mission => mission.id === 'storm-belt'));
+  assert.equal(createGame(mission).settings.asteroidAliens, true);
+  assert.equal(validateMission(fixture).asteroidAliens, false);
+  assert.throws(() => validateMission({ ...fixture, asteroidAliens: 'true' }), /asteroidAliens/);
+  assert.throws(() => validateMission({ ...fixture, asteroidAliens: true, mode: 'survival' }), /asteroidAliens/);
+});
+
 test('mission themes are validated and do not change the simulation', () => {
   const classic = validateMission(fixture);
   assert.equal(classic.theme, 'classic');
