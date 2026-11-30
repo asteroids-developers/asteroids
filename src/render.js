@@ -87,7 +87,7 @@ export function createRenderer(canvas) {
         ctx.fillStyle = '#ff4ca7'; ctx.strokeStyle = '#ffe1f3'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(0, 12);
         ctx.bezierCurveTo(-24, -3, -12, -21, 0, -10);
-        ctx.bezierCurveTo(12, -21, 24, -3, 0, 12); ctx.closePath(); if (!ghost) ctx.fill(); ctx.stroke();
+        ctx.bezierCurveTo(12, -21, 24, -3, 0, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
@@ -106,7 +106,7 @@ export function createRenderer(canvas) {
           const y = Math.sin(angle) * radius;
           if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.closePath(); if (!ghost) ctx.fill(); ctx.stroke();
         if (rock.size === 3) {
           ctx.clip();
           ctx.strokeStyle = palette.shot;
