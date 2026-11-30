@@ -81,7 +81,8 @@ test('holding E across pause ignores repeat until release and a new press', asyn
   await page.clock.runFor(100);
   await expect(page.getByTestId('objective')).toHaveText('Слой II · Очистите оба слоя');
   await page.keyboard.up('KeyE');
-  await page.keyboard.press('KeyE');
+  await page.keyboard.down('KeyE');
   await page.clock.runFor(50);
   await expect(page.getByTestId('objective')).toHaveText('Слой I · Очистите оба слоя');
+  await page.keyboard.up('KeyE');
 });
