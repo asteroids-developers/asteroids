@@ -150,10 +150,10 @@ test('the complete mission remains deterministic, wins and resets its gravity st
 test('the actual preset can be completed using only ordinary controls', () => {
   const mission = JSON.parse(readFileSync(new URL('../../src/missions/presets/gravity-slingshot.json', import.meta.url), 'utf8'));
   let game = createGame(mission);
-  // Continuous thrust/fire with a small clockwise course correction each second.
+  // Continuous thrust/fire with a left turn for 55 frames every two seconds.
   // No injected state, extra lives or invulnerability: this guards playability.
   for (let frame = 0; frame < 3601 && game.status === 'playing'; frame++) {
-    game = stepGame(game, { thrust: true, fire: true, right: frame % 60 === 0 }, 1 / 60);
+    game = stepGame(game, { thrust: true, fire: true, left: frame % 120 < 55 }, 1 / 60);
   }
   assert.equal(game.status, 'won'); assert.equal(game.elapsed, 60);
   assert.ok(game.lives > 0); assert.ok(game.gravity.absorbed > 0);

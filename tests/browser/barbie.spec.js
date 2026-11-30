@@ -78,6 +78,7 @@ test('Barbie mission can lose, and switching missions restores the classic appea
   await expect(page.getByRole('heading', { name: 'Вечеринка подождёт' })).toBeVisible();
   await expect(page.getByTestId('lives')).toHaveText('0');
   await expect(picker).toBeEnabled();
+  await picker.hover();
   await picker.selectOption('first-flight');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic');
   await expect(page.locator('#start')).toHaveCSS('background-color', 'rgb(139, 242, 192)');
