@@ -23,6 +23,8 @@ test('parry briefing, real keyboard window, cooldown, pause and old mission gun'
   const paused = await read(page);
   await page.clock.runFor(1000);
   expect(await read(page)).toEqual(paused);
+  // Pause clears held input; release the physical key before a fresh press.
+  await page.keyboard.up('Space');
   await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await page.keyboard.down('Space');
   await page.clock.runFor(300);
