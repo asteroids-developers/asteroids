@@ -18,7 +18,7 @@ export function prepareRave(state, input, dt) {
   rave.feedbackRemaining = Math.max(0, rave.feedbackRemaining - dt);
   const beat = Math.round(state.elapsed / RAVE.beatSeconds);
   const onBeat = Math.abs(state.elapsed - beat * RAVE.beatSeconds) <= RAVE.windowSeconds + 1e-9;
-  const fire = Boolean(input.fire) && !rave.fireHeld;
+  const fire = Boolean(input.firePressed) || (Boolean(input.fire) && !rave.fireHeld);
   const thrust = Boolean(input.thrust) && !rave.thrustHeld;
   rave.fireHeld = Boolean(input.fire);
   rave.thrustHeld = Boolean(input.thrust);

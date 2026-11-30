@@ -51,6 +51,18 @@ test('holding or spamming Space cannot score twice in one beat', () => {
   assert.equal(repeated.rave.sync, 1);
 });
 
+test('a queued short press fires even when the physical key is already released', () => {
+  const state = game();
+  state.elapsed = 0.48;
+  const next = stepGame(state, { fire: false, firePressed: true }, 1 / 60);
+  assert.equal(next.rave.sync, 1);
+  assert.equal(next.bullets.length, 3);
+  assert.equal(next.rave.fireHeld, false);
+  const idle = stepGame(next, { fire: false }, 1 / 60);
+  assert.equal(idle.rave.sync, 1);
+  assert.equal(idle.bullets.length, 3);
+});
+
 test('the reported eight-frame spam without movement cannot charge or win the mission', () => {
   let state = game(), maxCharge = 0;
   for (let frame = 0; frame <= 2880 && state.status === 'playing'; frame++) {

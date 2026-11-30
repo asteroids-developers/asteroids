@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   page.__errors = [];
   page.on('pageerror', error => page.__errors.push(error.message));
   await page.goto('/?mission=orbit-rave');
@@ -23,6 +25,7 @@ test('rave briefing, real keyboard rhythm and sound control work together', asyn
     api.setState(state);
   });
   await page.keyboard.down('Space');
+  await page.clock.runFor(40);
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().rave.sync)).toBe(1);
   await page.keyboard.up('Space');
   await expect(page.locator('#rave-sync')).toHaveText('1 / 16');
@@ -40,7 +43,7 @@ test('pause freezes beat, hazards and audio; resume and restart reset the missio
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('suspended');
   expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
   const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.clock.runFor(1000);
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
   await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
@@ -84,4 +87,50 @@ test('rave remains playable without Web Audio and fits a narrow screen', async (
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const releaseBeforeStep of [true, false]) {
+  test(`a rhythm tap is preserved when keyup is ${releaseBeforeStep ? 'before' : 'after'} the simulation step`, async ({ page }) => {
+    await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+    await page.evaluate(() => {
+      const api = window.__ASTEROIDS_TEST__, state = api.getState();
+      state.elapsed = 0.480;
+      api.setState(state);
+    });
+    await page.keyboard.down('Space');
+    if (releaseBeforeStep) await page.keyboard.up('Space');
+    await page.clock.runFor(40);
+    if (!releaseBeforeStep) await page.keyboard.up('Space');
+    const state = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+    expect(state.rave.sync).toBe(1);
+    expect(state.bullets).toHaveLength(3);
+  });
+}
+
+test('pausing discards an unprocessed tap instead of firing it after resume', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('KeyP');
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await page.clock.runFor(40);
+  const state = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  expect(state.rave.sync).toBe(0);
+  expect(state.bullets).toHaveLength(0);
+});
+
+test('an asteroid detour preserves the rave but never layers its soundtrack over OIIA', async ({ page }) => {
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.clock.runFor(200);
+  const initial = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(page.locator('#rave-hud')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('suspended');
+  await page.getByRole('button', { name: 'Начать', exact: true }).click();
+  await expect.poll(() => page.locator('#oiia-track').evaluate(track => track.paused)).toBe(false);
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(initial);
+  expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
+  expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
 });
