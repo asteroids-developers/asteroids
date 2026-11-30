@@ -17,9 +17,10 @@
     <div class="workspace">
       <section class="flight-panel" aria-label="Игра">
         <div class="telemetry">
-          <div class="stat"><span>ОЧКИ</span><output data-testid="score">0</output></div>
-          <div class="stat"><span>ЖИЗНИ</span><output data-testid="lives">3</output></div>
-          <div class="stat"><span id="field-label">АСТЕРОИДЫ</span><output data-testid="field-value">3</output></div>
+          <div class="stat mission-only"><span>ОЧКИ</span><output data-testid="score">0</output></div>
+          <div class="stat mission-only"><span>ЖИЗНИ</span><output data-testid="lives">3</output></div>
+          <div class="stat mission-only"><span id="field-label">АСТЕРОИДЫ</span><output data-testid="field-value">3</output></div>
+          <div class="stat escape-only"><span>ДО ПОБЕДЫ</span><b id="escape-countdown">30 с</b></div>
           <div class="flight-status"><span class="status-dot"></span><span data-testid="game-status" aria-live="polite">Ожидание старта</span></div>
         </div>
         <div class="objective-strip">
@@ -44,26 +45,34 @@
           <span>РЫВОК <b id="rally-dash">SHIFT · ГОТОВ</b></span>
           <span>ЗАЛП <b id="rally-power">обычный</b></span>
         </div>
-        <div class="flight-footer"><span id="flight-label">СЕКТОР 01 / УЧЕБНЫЙ ВЫЛЕТ</span><button id="pause" class="button quiet" disabled>Пауза</button></div>
+        <div class="flight-footer">
+          <span id="flight-label">СЕКТОР 01 / УЧЕБНЫЙ ВЫЛЕТ</span>
+          <div class="flight-actions">
+            <button id="switch-mode" class="button quiet">Сыграть наоборот</button>
+            <button id="pause" class="button quiet" disabled>Пауза</button>
+          </div>
+        </div>
       </section>
       <aside class="sidebar" aria-label="Брифинг и управление">
         <section class="briefing">
           <p class="eyebrow">ВАША МИССИЯ</p>
           <h2 id="mission-title">Первый вылет</h2>
           <p id="mission-description">Расчистите сектор от астероидов. Каждый разбитый камень приближает следующую волну.</p>
-          <div id="mission-picker"></div>
+          <div id="mission-picker" class="mission-only"></div>
           <div class="mission-meta"><span>СЦЕНАРИЙ</span><strong id="mission-difficulty">Одна волна</strong></div>
         </section>
         <section class="controls">
           <p class="eyebrow">УПРАВЛЕНИЕ</p>
-          <div class="control-row"><span>Поворот</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
-          <div class="control-row"><span>Тяга</span><kbd>↑</kbd></div>
-          <div class="control-row"><span>Огонь</span><kbd class="wide">Пробел</kbd></div>
+          <div class="control-row mission-only"><span>Поворот</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+          <div class="control-row mission-only"><span>Тяга</span><kbd>↑</kbd></div>
+          <div class="control-row mission-only"><span>Огонь</span><kbd class="wide">Пробел</kbd></div>
+          <div class="control-row escape-only"><span>Движение</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span></div>
           <div class="control-row"><span>Пауза</span><kbd>P</kbd></div>
           <div id="dash-control" class="control-row" hidden><span>Защитный рывок</span><kbd class="wide">Shift</kbd></div>
-          <p class="control-note">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
+          <p class="control-note mission-only">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
+          <p class="control-note escape-only">Можно двигаться и клавишами WASD. Астероид и снаряды проходят сквозь края поля.</p>
         </section>
-        <section class="score-guide">
+        <section class="score-guide mission-only">
           <p class="eyebrow">ЦЕНА ПОПАДАНИЯ</p>
           <div><span>Большой</span><strong>20</strong></div>
           <div><span>Средний</span><strong>50</strong></div>
