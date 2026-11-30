@@ -20,7 +20,147 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 .stat output { color: #eef5f8; font: 28px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .stat:first-child output { color: var(--mint); min-width: 76px; }
 .flight-status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
-.arena { position: relative; background: #080e18; }
+.flash-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px clamp(12px, 3vw, 24px);
+  border-bottom: 1px solid var(--line);
+  background: #171d27;
+  color: #e0c59a;
+  font-size: 12px;
+}
+.flash-warning p { margin: 0; }
+.flash-warning label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.flash-warning input { margin: 0; accent-color: var(--mint); }
+
+.oiia-cats, .oiia-tint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.oiia-cats {
+  z-index: 1;
+  overflow: hidden;
+  opacity: .36;
+}
+.oiia-cats span {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: min(var(--size), 25vw);
+  aspect-ratio: 1;
+  background: url('/src/oiia-cat.gif') center / contain no-repeat;
+  translate: -50% -50%;
+  animation: oiia-drift 2.8s ease-in-out var(--delay) infinite alternate;
+}
+.oiia-cats span::before, .oiia-cats span::after {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  animation: oiia-burst 3.4s ease-out var(--delay) infinite;
+}
+.oiia-cats span::before {
+  border: 2px solid #75f5df;
+  box-shadow: 0 0 12px #75f5df90, inset 0 0 12px #a788ed80;
+}
+.oiia-cats span::after {
+  background:
+    radial-gradient(circle at 4% 46%, #ffd8a5 2px, transparent 4px),
+    radial-gradient(circle at 27% 8%, #a7b7ff 3px, transparent 5px),
+    radial-gradient(circle at 81% 11%, #e6a8f5 2px, transparent 4px),
+    radial-gradient(circle at 97% 56%, #a7ffe0 3px, transparent 5px),
+    radial-gradient(circle at 66% 92%, #ffd8a5 2px, transparent 4px),
+    radial-gradient(circle at 17% 83%, #a7b7ff 2px, transparent 4px);
+}
+
+@keyframes oiia-drift {
+  from { transform: translate(-7px, -6px) rotate(-8deg); }
+  to { transform: translate(7px, 6px) rotate(8deg); }
+}
+
+@keyframes oiia-burst {
+  0%, 55% { opacity: 0; transform: scale(.3) rotate(-15deg); }
+  66% { opacity: .9; }
+  100% { opacity: 0; transform: scale(1.7) rotate(30deg); }
+}
+
+.oiia-cats-mirrored { scale: -1 1; }
+.oiia-cats-inverted { scale: 1 -1; }
+.oiia-cats-mirrored, .oiia-cats-inverted { opacity: .25; }
+
+.flight-effects-surge .oiia-cats span {
+  animation: oiia-tumble 1.65s ease-in-out var(--delay) infinite alternate;
+}
+.flight-effects-surge .oiia-cats span::before,
+.flight-effects-surge .oiia-cats span::after {
+  animation: oiia-shockwave 1.45s ease-out var(--delay) infinite;
+}
+.flight-effects-surge .oiia-cats span::before {
+  border: 3px solid #a6e9ff;
+  box-shadow: 0 0 0 7px #c9b8ff80, 0 0 0 15px #ffceaa60, 0 0 28px #75f5df;
+}
+.flight-effects-surge .oiia-cats span::after {
+  background:
+    radial-gradient(circle at 2% 50%, #ffd8a5 3px, transparent 6px),
+    radial-gradient(circle at 13% 21%, #a7b7ff 4px, transparent 7px),
+    radial-gradient(circle at 31% 8%, #a7ffe0 2px, transparent 5px),
+    radial-gradient(circle at 52% 3%, #e6a8f5 3px, transparent 6px),
+    radial-gradient(circle at 72% 10%, #ffd8a5 4px, transparent 7px),
+    radial-gradient(circle at 90% 24%, #a7ffe0 2px, transparent 5px),
+    radial-gradient(circle at 97% 51%, #a7b7ff 4px, transparent 7px),
+    radial-gradient(circle at 90% 79%, #e6a8f5 2px, transparent 5px),
+    radial-gradient(circle at 70% 92%, #ffd8a5 3px, transparent 6px),
+    radial-gradient(circle at 50% 97%, #a7ffe0 4px, transparent 7px),
+    radial-gradient(circle at 28% 89%, #a7b7ff 2px, transparent 5px),
+    radial-gradient(circle at 11% 76%, #e6a8f5 3px, transparent 6px);
+  animation-delay: calc(var(--delay) - .22s);
+}
+
+@keyframes oiia-tumble {
+  from { transform: translate(-22px, 19px) rotate(-28deg) scale(.92); }
+  to { transform: translate(22px, -19px) rotate(28deg) scale(1.35); }
+}
+
+@keyframes oiia-shockwave {
+  0% { opacity: 0; transform: scale(.2) rotate(-26deg); }
+  24% { opacity: .9; }
+  100% { opacity: 0; transform: scale(2.8) rotate(46deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flight-effects-active:not(:has(#disable-oiia-effects:checked)) :is(.oiia-cats, .oiia-tint) { display: block; }
+  .oiia-tint { z-index: 2; opacity: .24; transition: opacity .6s ease-out; }
+  .flight-effects-surge .oiia-tint { opacity: 1; }
+  .oiia-tint::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: page-flicker 120ms steps(1, end) infinite, oiia-colors 8s linear infinite;
+  }
+  .flight-effects-surge .oiia-tint::after { animation-duration: 120ms, 2.8s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-warning { display: none; }
+}
+
+@keyframes page-flicker {
+  50% { opacity: .055; }
+}
+@keyframes oiia-colors {
+  0%, 100% { background-color: #a6e9ff; }
+  25% { background-color: #c9b8ff; }
+  50% { background-color: #ffceaa; }
+  75% { background-color: #b0ffdc; }
+}
+
+.arena { position: relative; z-index: 3; background: #080e18; }
 canvas { width: 100%; height: auto; display: block; outline-offset: -4px !important; }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: #070c1599; backdrop-filter: blur(3px); }
 [hidden] { display: none !important; }
@@ -42,6 +182,7 @@ canvas { width: 100%; height: auto; display: block; outline-offset: -4px !import
 .mission-meta { border-top: 1px solid var(--line); padding-top: 14px; display: flex; justify-content: space-between; align-items: center; }
 .mission-meta span { font: 9px ui-monospace, monospace; letter-spacing: .1em; color: var(--muted); }
 .mission-meta strong { font-size: 11px; color: var(--mint); font-weight: 500; }
+.personal-best { margin-top: 14px; }
 .controls { padding-top: 24px; border-top: 1px solid var(--line); }
 .control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; font-size: 12px; color: #c2cedd; }
 kbd { min-width: 27px; height: 25px; padding: 3px 6px; display: inline-block; text-align: center; border: 1px solid #344459; border-bottom-width: 3px; border-radius: 4px; background: #162131; color: #dce7ee; font: 12px/16px ui-monospace, monospace; }
