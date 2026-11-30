@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { drawPhaseField, drawPhaseRock } from './phase-render.js';
 import { RALLY } from './game/rally.js';
 
 const PALETTES = {
@@ -16,7 +17,8 @@ const PALETTES = {
   },
 };
 
-function drawBreasts(ctx, radius, palette) {
+function drawBreasts(ctx, radius, palette, ghost = false) {
+  ctx.save();
   // The outline is drawn in a 40-unit-wide frame and scales with the collision radius.
   ctx.scale(radius / 20, radius / 20);
   ctx.lineWidth = 1.4;
@@ -31,7 +33,7 @@ function drawBreasts(ctx, radius, palette) {
   ctx.bezierCurveTo(-5, 17, -19, 13, -19, 2);
   ctx.bezierCurveTo(-19, -4, -13, -8, -13, -13);
   ctx.closePath();
-  ctx.fill();
+  if (!ghost) ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
@@ -42,8 +44,9 @@ function drawBreasts(ctx, radius, palette) {
   for (const x of [-11, 11]) {
     ctx.beginPath();
     ctx.ellipse(x, 5, 3.4, 2.6, -Math.sign(x) * 0.35, 0, Math.PI * 2);
-    ctx.fill();
+    if (!ghost) ctx.fill(); else ctx.stroke();
   }
+  ctx.restore();
 }
 
 export function createRenderer(canvas) {
@@ -87,6 +90,7 @@ export function createRenderer(canvas) {
         ctx.fillRect(x, y - 3, 1.5, 7.5);
       }
     }
+    drawPhaseField(ctx, state);
     if (state.rally) {
       for (const hazard of state.rally.hazards) {
         const active = hazard.age >= 0;
@@ -123,12 +127,18 @@ export function createRenderer(canvas) {
     }
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
-      wrapped(rock, () => drawBreasts(ctx, RADII[rock.size], palette),
+      wrapped(rock, () => drawPhaseRock(ctx, state, rock, ghost => drawBreasts(ctx, RADII[rock.size], palette, ghost)),
         !['survival', 'dream-rally'].includes(state.settings.mode));
     }
     ctx.fillStyle = palette.shot;
     for (const shot of state.bullets) {
-      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      wrapped(shot, () => {
+        const ghost = state.phase && shot.layer !== state.phase.layer;
+        ctx.globalAlpha = ghost ? 0.4 : 1;
+        ctx.strokeStyle = palette.shot;
+        ctx.beginPath(); ctx.arc(0, 0, ghost ? 4 : 2.5, 0, Math.PI * 2);
+        if (ghost) ctx.stroke(); else ctx.fill();
+      }, !['survival', 'dream-rally'].includes(state.settings.mode));
     }
     if (state.ufo) {
       wrapped(state.ufo, () => {

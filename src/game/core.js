@@ -3,6 +3,7 @@ import { WORLD, RADII, wrap, toroidalDistance } from './world.js';
 import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
+import { createPhase, preparePhase, sameLayer } from './phase.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
@@ -12,7 +13,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'phase-shift'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -42,6 +43,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'phase-shift') state.phase = createPhase(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
@@ -91,6 +93,7 @@ function steer(state, input, dt) {
         vx: Math.cos(angle) * 550 + ship.vx,
         vy: Math.sin(angle) * 550 + ship.vy,
         ttl: 1.25,
+        ...(state.phase ? { layer: state.phase.layer } : {}),
       });
     }
   }
@@ -102,15 +105,18 @@ function resolveHits(state) {
   const fragments = [];
   for (const shot of state.bullets) {
     for (const rock of state.asteroids) {
-      if (destroyed.has(rock.id)) continue;
+      if (destroyed.has(rock.id) || !sameLayer(state, shot, rock)) continue;
       if (distanceToRock(state, shot, rock) > RADII[rock.size] + 2) continue;
       destroyed.add(rock.id);
       spent.add(shot.id);
       state.score += POINTS[rock.size];
       state.destroyed++;
       if (rock.size > 1) {
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
-        fragments.push(makeAsteroid(state, rock.x, rock.y, rock.size - 1));
+        for (let i = 0; i < 2; i++) {
+          const fragment = makeAsteroid(state, rock.x, rock.y, rock.size - 1);
+          if (state.phase) fragment.layer = rock.layer;
+          fragments.push(fragment);
+        }
       }
       break;
     }
@@ -120,7 +126,7 @@ function resolveHits(state) {
   const enemyHit = resolveUfoHits(state);
   if (state.ship.invulnerable > 0) return;
   const hit = state.asteroids.some(rock =>
-    distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
+    sameLayer(state, { layer: state.phase?.layer }, rock) && distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
   if (!hit && !enemyHit) return;
   damageShip(state);
 }
@@ -150,6 +156,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  if (state.phase) preparePhase(state, input, dt);
   if (state.rally) prepareRally(state, input, dt);
   steer(state, input, dt);
   for (const rock of state.asteroids) {
@@ -197,7 +204,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
       }
     }
   } else if (state.asteroids.length === 0) {
-    if (state.settings.mode === 'clear') state.status = 'won';
+    if (['clear', 'phase-shift'].includes(state.settings.mode)) state.status = 'won';
     else { state.wave++; spawnWave(state); }
   }
   return state;
