@@ -3,6 +3,7 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { SHIP_SKINS, getShipSkin, drawShip } from './ship-skins.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -22,6 +23,23 @@ const rallyStage = document.querySelector('#rally-stage');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
+const skinPicker = document.querySelector('#ship-skin');
+const shipPreview = document.querySelector('#ship-preview');
+const previewContext = shipPreview.getContext('2d');
+const skinStorageKey = 'asteroids.shipSkin';
+for (const skin of SHIP_SKINS) {
+  const option = document.createElement('option');
+  option.value = skin.id;
+  option.textContent = skin.name;
+  skinPicker.append(option);
+}
+let selectedSkin = 'mission';
+try {
+  selectedSkin = getShipSkin(window.localStorage.getItem(skinStorageKey)).id;
+} catch {
+  // The hangar still works when browser storage is unavailable.
+}
+skinPicker.value = selectedSkin;
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -40,6 +58,19 @@ let mode = 'ready';
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
+
+function updateShipPreview() {
+  const skin = getShipSkin(selectedSkin);
+  document.querySelector('#ship-skin-name').textContent = skin.name;
+  document.querySelector('#ship-skin-description').textContent = skin.description;
+  previewContext.clearRect(0, 0, shipPreview.width, shipPreview.height);
+  previewContext.save();
+  previewContext.translate(shipPreview.width / 2, shipPreview.height / 2 - 3);
+  previewContext.rotate(-Math.PI / 2);
+  previewContext.scale(1.8, 1.8);
+  drawShip(previewContext, { skinId: selectedSkin, theme: settings.theme, thrust: true });
+  previewContext.restore();
+}
 
 function input() {
   return {
@@ -142,6 +173,7 @@ function togglePause() {
 
 function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
+  updateShipPreview();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
@@ -165,6 +197,17 @@ missionPicker.addEventListener('change', () => {
   status.textContent = 'Ожидание старта';
   updateMissionBriefing();
   updateHud();
+});
+skinPicker.addEventListener('focus', () => held.clear());
+skinPicker.addEventListener('change', () => {
+  selectedSkin = getShipSkin(skinPicker.value).id;
+  held.clear();
+  try {
+    window.localStorage.setItem(skinStorageKey, selectedSkin);
+  } catch {
+    // Keep the selection for this session if storage is blocked or full.
+  }
+  updateShipPreview();
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
@@ -193,7 +236,7 @@ function frame(timestamp) {
       accumulator -= 1 / 60;
     }
   }
-  render(state, mode === 'playing' && input().thrust, settings.theme);
+  render(state, mode === 'playing' && input().thrust, settings.theme, selectedSkin);
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();

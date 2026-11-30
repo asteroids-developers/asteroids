@@ -54,6 +54,17 @@
           <div id="mission-picker"></div>
           <div class="mission-meta"><span>СЦЕНАРИЙ</span><strong id="mission-difficulty">Одна волна</strong></div>
         </section>
+        <section class="hangar" aria-labelledby="hangar-heading">
+          <p id="hangar-heading" class="eyebrow">АНГАР</p>
+          <div class="ship-preview-panel">
+            <canvas id="ship-preview" width="208" height="96" role="img" aria-label="Предпросмотр корабля">Выбранный корабль.</canvas>
+            <span id="ship-skin-name" class="ship-preview-name">По миссии</span>
+          </div>
+          <label class="skin-label" for="ship-skin">Скин корабля</label>
+          <select id="ship-skin" aria-describedby="ship-skin-description"></select>
+          <p id="ship-skin-description" class="skin-description"></p>
+          <p class="hangar-note">Только внешний вид — скорость и оружие те же.</p>
+        </section>
         <section class="controls">
           <p class="eyebrow">УПРАВЛЕНИЕ</p>
           <div class="control-row"><span>Поворот</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>

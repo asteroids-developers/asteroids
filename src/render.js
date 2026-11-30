@@ -1,16 +1,15 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { drawShip } from './ship-skins.js';
 
 const PALETTES = {
   classic: {
     background: '#080e18', grid: '#172538', star: '#597287', faintStar: '#2e4052',
-    rock: '#8ba3b8', rockFill: '#14223699', shot: '#ffd29a', flame: '#ffbc7c',
-    ship: '#8bf2c0', shipFill: '#163c33',
+    rock: '#8ba3b8', rockFill: '#14223699', shot: '#ffd29a',
   },
   pink: {
     background: '#200d29', grid: '#42203f', star: '#ffd0ed', faintStar: '#955482',
-    rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
-    ship: '#fff0fa', shipFill: '#ed2595',
+    rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa',
   },
 };
 
@@ -33,7 +32,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  return function render(state, thrust = false, theme = 'classic') {
+  return function render(state, thrust = false, theme = 'classic', skinId = 'mission') {
     const palette = PALETTES[theme] || PALETTES.classic;
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);
@@ -135,13 +134,7 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = '#fff0ad88'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-80, -7); ctx.moveTo(-10, 7); ctx.lineTo(-80, 7); ctx.stroke();
       }
-      if (thrust) {
-        ctx.strokeStyle = palette.flame;
-        ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
-      }
-      ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11); ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      drawShip(ctx, { skinId, theme, thrust, elapsed: state.elapsed });
     }, !['survival', 'dream-rally'].includes(state.settings.mode));
   };
 }
