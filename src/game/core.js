@@ -6,6 +6,7 @@ import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { TOW, createTow, prepareTow, advanceTow } from './tow.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { createParry, prepareParry, advanceParry, PARRY } from './parry.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
@@ -20,14 +21,15 @@ export function validateSettings({
   if (typeof gravityEnabled !== 'boolean' || (gravityEnabled && (mode !== 'survival' || ufoEnabled))) {
     throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
   }
-  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', 'space-tow', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && !['survival', 'parry-duel'].includes(mode))) throw new TypeError('UFO requires survival or parry-duel mode and a boolean flag');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'space-tow', 'parry-duel', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
   if (!Number.isFinite(spawnIntervalSeconds) || spawnIntervalSeconds < 0.25 || spawnIntervalSeconds > 10) {
     throw new RangeError('spawnIntervalSeconds must be between 0.25 and 10');
   }
+  if (mode === 'parry-duel' && !ufoEnabled) throw new TypeError('parry-duel requires UFO');
   if (mode === 'dream-rally' && durationSeconds < 45) throw new RangeError('dream-rally needs at least 45 seconds');
   if (!Number.isSafeInteger(seed)) throw new TypeError('seed must be a safe integer');
   if (!Number.isInteger(asteroidCount) || asteroidCount < 1 || asteroidCount > 30) {
@@ -52,6 +54,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'parry-duel') state.parry = createParry();
   if (mode === 'space-tow') state.tow = createTow(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
@@ -110,7 +113,7 @@ function steer(state, input, dt, aimed) {
   ship.vy *= scale * Math.exp(-0.12 * dt);
   if (state.gravity) applyGravity(ship, state.elapsed, dt);
   const coreHit = move(ship, dt, Boolean(state.gravity), SHIP_RADIUS);
-  if (input.fire && ship.cooldown <= 0 && !coreHit) {
+  if (!state.parry && input.fire && ship.cooldown <= 0 && !coreHit) {
     const powered = state.rally?.powerRemaining > 0;
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
@@ -183,6 +186,7 @@ function damageShip(state) {
     state.ship.invulnerable = 1;
     return;
   }
+  if (state.parry) state.parry.remaining = 0;
   if (state.tow) { state.tow.tetherId = null; state.tow.message = 'Трос отпущен после удара'; }
   state.lives--;
   if (state.lives === 0) {
@@ -204,13 +208,14 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     return state;
   }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
-  const timed = survival || Boolean(state.tow);
+  const timed = survival || Boolean(state.tow) || Boolean(state.parry);
   if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.tow) prepareTow(state, input);
   // Aim before the rally dash so a turn and Shift in one step share a heading.
   const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
+  if (state.parry) prepareParry(state, input);
   const coreHit = steer(state, input, dt, aimed);
   const absorbed = new Set();
   for (const rock of state.asteroids) {
@@ -243,9 +248,15 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
+  if (state.parry) advanceParry(state, previous, dt);
   resolveHits(state, !survival, coreHit);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.parry) {
+    if (state.elapsed >= state.settings.durationSeconds) { state.status = 'gameover'; state.parry.reason = 'timeout'; }
+    else if (state.parry.returned >= PARRY.target) state.status = 'won';
+    return state;
+  }
   if (state.tow) { advanceTow(state, dt); return state; }
   if (state.rally) {
     advanceRally(state, dt, damageShip);

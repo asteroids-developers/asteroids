@@ -67,6 +67,11 @@
             </div>
           </section>
         </div>
+        <div id="parry-hud" class="parry-hud mission-only" hidden>
+          <strong data-testid="parry-count">Возвращено 0/2</strong>
+          <span data-testid="parry-status">Пробел · отражатель готов</span>
+          <span>Окно 0,22 с · перезарядка 0,9 с</span>
+        </div>
         <div id="tow-hud" class="tow-hud" hidden>
           <strong id="tow-cargo-status"></strong>
           <span id="tow-cargo-health"></span>
@@ -109,7 +114,7 @@
           </select></div>
           <div class="control-row mission-only"><span>Поворот</span><span id="turn-keys"><kbd>←</kbd> <kbd>→</kbd></span><span id="turn-pointer" hidden><kbd class="wide">Курсор</kbd></span></div>
           <div class="control-row mission-only"><span>Тяга</span><kbd>↑</kbd></div>
-          <div class="control-row mission-only"><span>Огонь</span><kbd class="wide">Пробел</kbd></div>
+          <div class="control-row mission-only"><span id="fire-control">Огонь</span><kbd class="wide">Пробел</kbd></div>
           <div class="control-row escape-only"><span>Движение</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span></div>
           <div class="control-row"><span>Пауза</span><kbd>P</kbd></div>
           <div id="tow-control" class="control-row" hidden><span>Взять / отпустить трос</span><kbd>E</kbd></div>
