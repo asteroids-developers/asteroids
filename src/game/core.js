@@ -4,13 +4,17 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 
 export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, gravityEnabled = false,
 }) {
+  if (typeof gravityEnabled !== 'boolean' || (gravityEnabled && (mode !== 'survival' || ufoEnabled))) {
+    throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
+  }
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
   if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
@@ -31,9 +35,9 @@ export function validateSettings({
 
 export function createGame({
   seed = 1, asteroidCount = 5, asteroidSpeed = 1, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, gravityEnabled = false,
 } = {}) {
-  const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled };
+  const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled, gravityEnabled };
   validateSettings(settings);
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
@@ -42,6 +46,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
@@ -59,9 +64,12 @@ function distanceToRock(state, body, rock) {
     : toroidalDistance(body, rock);
 }
 
-function move(body, dt) {
-  body.x = wrap(body.x + body.vx * dt, WORLD.width);
-  body.y = wrap(body.y + body.vy * dt, WORLD.height);
+function move(body, dt, gravityEnabled = false, radius = 0) {
+  const next = { x: body.x + body.vx * dt, y: body.y + body.vy * dt };
+  const coreHit = gravityEnabled && crossesGravityCore(body, next, radius);
+  body.x = wrap(next.x, WORLD.width);
+  body.y = wrap(next.y, WORLD.height);
+  return coreHit;
 }
 
 function steer(state, input, dt) {
@@ -74,12 +82,13 @@ function steer(state, input, dt) {
     ship.vy += Math.sin(ship.angle) * 230 * dt;
   }
   const speed = Math.hypot(ship.vx, ship.vy);
-  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : 340;
+  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : state.gravity ? GRAVITY.shipSpeedLimit : 340;
   const scale = speed > limit ? limit / speed : 1;
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
-  move(ship, dt);
-  if (input.fire && ship.cooldown <= 0) {
+  if (state.gravity) applyGravity(ship, state.elapsed, dt);
+  const coreHit = move(ship, dt, Boolean(state.gravity), SHIP_RADIUS);
+  if (input.fire && ship.cooldown <= 0 && !coreHit) {
     const powered = state.rally?.powerRemaining > 0;
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
@@ -94,9 +103,10 @@ function steer(state, input, dt) {
       });
     }
   }
+  return coreHit;
 }
 
-function resolveHits(state) {
+function resolveHits(state, coreHit = false) {
   const destroyed = new Set();
   const spent = new Set();
   const fragments = [];
@@ -121,7 +131,7 @@ function resolveHits(state) {
   if (state.ship.invulnerable > 0) return;
   const hit = state.asteroids.some(rock =>
     distanceToRock(state, state.ship, rock) < SHIP_RADIUS + RADII[rock.size]);
-  if (!hit && !enemyHit) return;
+  if (!hit && !enemyHit && !coreHit) return;
   damageShip(state);
 }
 
@@ -151,9 +161,16 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.rally) prepareRally(state, input, dt);
-  steer(state, input, dt);
+  const coreHit = steer(state, input, dt);
+  const absorbed = new Set();
   for (const rock of state.asteroids) {
     if (survival) {
+      if (state.gravity) {
+        applyGravity(rock, state.elapsed, dt);
+        if (crossesGravityCore(rock, { x: rock.x + rock.vx * dt, y: rock.y + rock.vy * dt }, RADII[rock.size])) {
+          absorbed.add(rock.id);
+        }
+      }
       rock.x += rock.vx * dt;
       rock.y += rock.vy * dt;
       const radius = RADII[rock.size];
@@ -166,14 +183,16 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     }
     rock.angle += rock.spin * dt;
   }
-  if (survival) state.asteroids = state.asteroids.filter(rock => rock.x >= -RADII[rock.size]);
+  if (state.gravity) state.gravity.absorbed += absorbed.size;
+  if (survival) state.asteroids = state.asteroids.filter(rock => !absorbed.has(rock.id) && rock.x >= -RADII[rock.size]);
   for (const shot of state.bullets) {
-    move(shot, dt);
+    if (state.gravity) applyGravity(shot, state.elapsed, dt);
+    if (move(shot, dt, Boolean(state.gravity), 2)) shot.ttl = 0;
     shot.ttl -= dt;
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
-  resolveHits(state);
+  resolveHits(state, coreHit);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
   if (state.rally) {
