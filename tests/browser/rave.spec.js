@@ -17,6 +17,9 @@ test('rave briefing, real keyboard rhythm and sound control work together', asyn
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
   expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
+  await page.locator('#game').focus();
+  await page.clock.runFor(64);
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed)).toBeGreaterThan(0);
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
@@ -25,7 +28,7 @@ test('rave briefing, real keyboard rhythm and sound control work together', asyn
     api.setState(state);
   });
   await page.keyboard.down('Space');
-  await page.clock.runFor(40);
+  await page.clock.runFor(100);
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().rave.sync)).toBe(1);
   await page.keyboard.up('Space');
   await expect(page.locator('#rave-sync')).toHaveText('1 / 16');
