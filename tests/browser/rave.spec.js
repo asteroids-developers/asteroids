@@ -92,6 +92,8 @@ test('rave remains playable without Web Audio and fits a narrow screen', async (
 for (const releaseBeforeStep of [true, false]) {
   test(`a rhythm tap is preserved when keyup is ${releaseBeforeStep ? 'before' : 'after'} the simulation step`, async ({ page }) => {
     await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
+    await page.locator('#game').focus();
     await page.evaluate(() => {
       const api = window.__ASTEROIDS_TEST__, state = api.getState();
       state.elapsed = 0.480;
@@ -99,9 +101,10 @@ for (const releaseBeforeStep of [true, false]) {
     });
     await page.keyboard.down('Space');
     if (releaseBeforeStep) await page.keyboard.up('Space');
-    await page.clock.runFor(40);
+    await page.clock.runFor(100);
     if (!releaseBeforeStep) await page.keyboard.up('Space');
     const state = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+    expect(state.elapsed).toBeGreaterThan(0.480);
     expect(state.rave.sync).toBe(1);
     expect(state.bullets).toHaveLength(3);
   });
