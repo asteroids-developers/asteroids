@@ -10,7 +10,6 @@ export function createRescueUI({ canvas, send, restart, exit }) {
   ship.hidden = true;
   ship.setAttribute('aria-hidden', 'true');
   ship.innerHTML = '<svg viewBox="0 0 60 60"><path d="M30 4 52 49 30 39 8 49Z" fill="#163c33" stroke="#b6ffdb" stroke-width="3"/><circle cx="30" cy="27" r="5" fill="#ffce80"/></svg>';
-  document.body.append(ship);
   const radio = document.createElement('section');
   radio.className = 'rescue-radio';
   radio.hidden = true;
@@ -43,6 +42,8 @@ export function createRescueUI({ canvas, send, restart, exit }) {
       const rescue = state.rescue;
       const flying = active && rescue.phase !== 'home';
       ship.hidden = !flying;
+      if (flying && !ship.isConnected) document.body.append(ship);
+      if (!flying) ship.remove();
       for (let i = 0; i < buttons.length; i++) {
         buttons[i].hidden = !active || rescue.phase === 'home';
         buttons[i].disabled = !active || mode !== 'playing' || rescue.phase !== 'beacons' || rescue.beacons !== i;

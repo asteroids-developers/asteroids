@@ -20,7 +20,7 @@ test('page rescue wins with keyboard-only native buttons', async ({ page }) => {
     await expect(button).toBeDisabled();
   }
   await expect(page.getByRole('heading', { name: 'Вы спасли корабль. И вышли за рамки.' })).toBeVisible();
-  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.locator('#page-ship')).toHaveCount(0);
   await expect(page.getByTestId('score')).toHaveText('300');
 });
 test('pause freezes page actions, restart resets and mission change cleans up', async ({ page }) => {
@@ -37,7 +37,7 @@ test('pause freezes page actions, restart resets and mission change cleans up', 
   await expect(action(page, 'signal')).toBeEnabled();
   await expect(page.getByTestId('objective-progress')).toContainText('0 / 3');
   await page.getByLabel('Миссия', { exact: true }).selectOption('first-flight');
-  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.locator('#page-ship')).toHaveCount(0);
   await expect(page.locator('.rescue-radio')).toBeHidden();
   await expect(action(page, 'signal')).toBeHidden();
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
@@ -58,6 +58,6 @@ test('390px reduced motion keeps targets in the page and exit available', async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 430, height: 844 });
   await page.getByRole('button', { name: 'Выйти из миссии', exact: true }).click();
-  await expect(page.locator('#page-ship')).toBeHidden();
+  await expect(page.locator('#page-ship')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Первый вылет', exact: true })).toBeVisible();
 });
