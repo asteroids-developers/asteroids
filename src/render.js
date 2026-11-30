@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { SHIP_OUTLINE, UFO_HULL, UFO_DOME } from './game/world.js';
 import { RALLY } from './game/rally.js';
 
 const PALETTES = {
@@ -113,8 +114,8 @@ export function createRenderer(canvas) {
     if (state.ufo) {
       wrapped(state.ufo, () => {
         ctx.strokeStyle = '#ff7da9'; ctx.fillStyle = '#48233e'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(0, 3, 25, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(0, -3, 12, 10, 0, Math.PI, 0); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, UFO_HULL.y, UFO_HULL.rx, UFO_HULL.ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, UFO_DOME.y, UFO_DOME.rx, UFO_DOME.ry, 0, Math.PI, 0); ctx.stroke();
         ctx.fillStyle = '#ffd7ec';
         for (const x of [-13, 0, 13]) { ctx.beginPath(); ctx.arc(x, 3, 2, 0, Math.PI * 2); ctx.fill(); }
       }, false);
@@ -140,7 +141,10 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
       }
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11); ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
+      ctx.beginPath();
+      ctx.moveTo(...SHIP_OUTLINE[0]);
+      for (let i = 1; i < SHIP_OUTLINE.length; i++) ctx.lineTo(...SHIP_OUTLINE[i]);
+      ctx.closePath();
       ctx.fill(); ctx.stroke();
     }, !['survival', 'dream-rally'].includes(state.settings.mode));
   };

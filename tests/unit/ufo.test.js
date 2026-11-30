@@ -67,3 +67,27 @@ test('old missions have no UFO; flag validates and survives mission loading', ()
   const initial = createGame(m);
   assert.deepEqual(createGame(stepGame(initial, {}, 0.05).settings), initial);
 });
+
+test('flying below the saucer with a visible gap preserves all lives', () => {
+  const state = setup();
+  Object.assign(state.ship, { x: 300, y: 335, angle: 0 });
+  Object.assign(state.ufo, { x: 300 - 110 / 60, y: 300, vx: 110, cooldown: 1 });
+  assert.equal(stepGame(state).lives, 3);
+});
+
+test('ship contact follows the wing, nose and UFO dome as the ship turns', () => {
+  for (const [description, dx, dy, angle, lives] of [
+    ['wing overlaps the underside', 10, 21, 0, 2],
+    ['wing clears the underside', 10, 25, 0, 3],
+    ['nose enters the dome', 0, -30, Math.PI / 2, 2],
+    ['turned nose clears the dome', 0, -30, 0, 3],
+    ['nose touches the rim', -43, 3, 0, 2],
+    ['nose clears the rim', -46, 3, 0, 3],
+    ['ship crosses the middle of the hull', 0, 3, Math.PI / 2, 2],
+  ]) {
+    const state = setup();
+    state.ufo.cooldown = 1;
+    Object.assign(state.ship, { x: state.ufo.x + dx, y: state.ufo.y + dy, angle });
+    assert.equal(stepGame(state).lives, lives, description);
+  }
+});

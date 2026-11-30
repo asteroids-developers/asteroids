@@ -1,6 +1,6 @@
-import { WORLD } from './world.js';
+import { WORLD, SHIP_OUTLINE, UFO_HULL, UFO_DOME } from './world.js';
 
-const UFO_RADIUS = 25;
+const UFO_RADIUS = UFO_HULL.rx;
 const RESPAWN_SECONDS = 5;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -36,6 +36,34 @@ export function updateUfo(state, dt) {
   }
 }
 
+function touchesEllipse(outline, ellipse) {
+  // Scale the ellipse to a unit disk; project its center onto each ship edge.
+  let containsCenter = false;
+  let start = outline.at(-1);
+  for (const end of outline) {
+    const x = start.x / ellipse.rx;
+    const y = (start.y - ellipse.y) / ellipse.ry;
+    const dx = (end.x - start.x) / ellipse.rx;
+    const dy = (end.y - start.y) / ellipse.ry;
+    const t = Math.max(0, Math.min(1, -(x * dx + y * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x + t * dx, y + t * dy) <= 1) return true;
+    if ((y > 0) !== (end.y > ellipse.y) && x - y * dx / dy > 0) containsCenter = !containsCenter;
+    start = end;
+  }
+  return containsCenter;
+}
+
+function shipTouchesUfo(ship, ufo) {
+  const cos = Math.cos(ship.angle);
+  const sin = Math.sin(ship.angle);
+  const outline = SHIP_OUTLINE.map(([x, y]) => ({
+    x: ship.x - ufo.x + x * cos - y * sin,
+    y: ship.y - ufo.y + x * sin + y * cos,
+  }));
+  // The lower half of the dome lies entirely inside the saucer hull.
+  return touchesEllipse(outline, UFO_HULL) || touchesEllipse(outline, UFO_DOME);
+}
+
 export function resolveUfoHits(state) {
   if (!state.settings.ufoEnabled) return false;
   if (state.ufo) {
@@ -51,5 +79,5 @@ export function resolveUfoHits(state) {
   const hits = state.enemyBullets.filter(s => distance(s, state.ship) < 17);
   const spent = new Set(hits.map(s => s.id));
   state.enemyBullets = state.enemyBullets.filter(s => !spent.has(s.id));
-  return hits.length > 0 || Boolean(state.ufo && distance(state.ufo, state.ship) < UFO_RADIUS + 12);
+  return hits.length > 0 || Boolean(state.ufo && shipTouchesUfo(state.ship, state.ufo));
 }
