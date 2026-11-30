@@ -90,3 +90,23 @@ test('towing HUD fits 390px and a corner tether stays on the field edges', async
   });
   expect(centre.slice(0, 3).every(channel => channel < 80)).toBe(true);
 });
+
+
+test('an asteroid-escape detour preserves cargo and restores the towing controls', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/?mission=space-tow');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.clock.runFor(100);
+  const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(page.locator('#tow-control')).toBeHidden();
+  await expect(page.locator('#tow-hud')).toBeHidden();
+  await expect(page.getByTestId('objective')).toHaveText('Уклоняйтесь от выстрелов');
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.locator('#tow-control')).toBeVisible();
+  await expect(page.locator('#tow-hud')).toBeVisible();
+  await expect(page.getByTestId('objective')).toHaveText('Доставьте 3 капсулы в док');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
+});
