@@ -168,7 +168,8 @@ h1 { font-size: clamp(38px, 5vw, 68px); letter-spacing: -.055em; line-height: .9
 
 .arena { position: relative; z-index: 3; background: #080e18; }
 canvas { width: 100%; height: auto; display: block; outline-offset: -4px !important; }
-.overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: #070c1599; backdrop-filter: blur(3px); }
+/* The briefing scrolls inside the arena instead of spilling over the controls below it. */
+.overlay { position: absolute; inset: 0; display: grid; place-items: safe center; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: #070c1599; backdrop-filter: blur(3px); }
 [hidden] { display: none !important; }
 :root:not([data-escape]) .escape-only,
 :root[data-escape] .mission-only { display: none; }
@@ -318,6 +319,40 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+/* Star Wars theme: black space, crawl-yellow accents, outlined logo title. */
+:root[data-theme="star-wars"] { color: #f2f2ea; background: #000; --muted: #a8a68f; --line: #2e2c1f; --mint: #ffe81f; }
+[data-theme="star-wars"] body {
+  background:
+    radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 33% 72%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 9%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 77% 44%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 83%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 4% 91%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 55%, #cfd8ff 50%, transparent 51%), radial-gradient(1px 1px at 66% 96%, #fff 50%, transparent 51%),
+    #000;
+}
+[data-theme="star-wars"] .masthead .eyebrow { color: #4bd5ee; letter-spacing: .08em; text-transform: none; font-size: 12px; }
+[data-theme="star-wars"] h1 { color: transparent; -webkit-text-stroke: 2px var(--mint); text-transform: uppercase; letter-spacing: .02em; font-weight: 900; }
+[data-theme="star-wars"] .title-dot { color: var(--mint); -webkit-text-stroke: 0; }
+[data-theme="star-wars"] .edition-number { color: var(--mint); }
+[data-theme="star-wars"] .flight-panel { background: #060608; border-color: #3a3726; }
+[data-theme="star-wars"] .objective-strip { background: #0c0b07; }
+[data-theme="star-wars"] .arena { background: #020306; }
+[data-theme="star-wars"] .overlay { background: #000000b3; }
+[data-theme="star-wars"] .overlay h2 { color: var(--mint); text-transform: uppercase; letter-spacing: .04em; }
+@media (max-width: 560px) { [data-theme="star-wars"] .overlay h2 { letter-spacing: -.02em; font-size: 22px; } }
+[data-theme="star-wars"] .overlay p { color: #e8e3b0; }
+[data-theme="star-wars"] .primary { color: #000; text-transform: uppercase; letter-spacing: .08em; }
+[data-theme="star-wars"] .primary:hover { background: #fff27a; }
+[data-theme="star-wars"] .quiet { color: #f2f2ea; background: #23221a; }
+[data-theme="star-wars"] .quiet:hover:not(:disabled) { background: #36342a; }
+[data-theme="star-wars"] select, [data-theme="star-wars"] kbd { color: #f2f2ea; background: #111; border-color: #4a4733; }
+[data-theme="star-wars"] .sidebar h2 { color: var(--mint); text-transform: uppercase; letter-spacing: .03em; }
+[data-theme="star-wars"] .control-row { color: #dcd8bd; }
+[data-theme="star-wars"] .score-guide { background: #14130c80; }
+[data-theme="star-wars"] .score-guide strong { color: var(--mint); }
+[data-theme="star-wars"] .page-footer, [data-theme="star-wars"] .page-footer a { color: #a8a68f; }
+[data-theme="star-wars"] .beacon, [data-theme="star-wars"] .status-dot { background: #ff3b30; box-shadow: 0 0 12px #ff3b3080; }
+[data-theme="star-wars"] progress, [data-theme="star-wars"] progress::-webkit-progress-bar { background: #2e2c1f; }
 
 .gravity-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 20px; border-top: 1px solid #57466f; background: #211b30; color: #c7b7df; font: 10px/1.6 ui-monospace, monospace; }
 .gravity-hud strong { color: #dac0ff; }

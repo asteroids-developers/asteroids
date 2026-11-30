@@ -35,7 +35,7 @@ test('empty catalogs and duplicate identifiers are rejected', () => {
 test('mission themes are validated and do not change the simulation', () => {
   const classic = validateMission(fixture);
   assert.equal(classic.theme, 'classic');
-  for (const theme of ['pink', 'voxel']) {
+  for (const theme of ['pink', 'voxel', 'star-wars']) {
     const mission = validateMission({ ...fixture, theme });
     assert.equal(mission.theme, theme);
     assert.deepEqual(createGame(mission), createGame(classic));

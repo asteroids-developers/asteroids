@@ -109,7 +109,8 @@ function input() {
 }
 
 function enemyAttack() {
-  return settings.theme === 'voxel' ? 'атаку Стража' : 'атаку НЛО';
+  return settings.theme === 'voxel' ? 'атаку Стража'
+    : settings.theme === 'star-wars' ? 'атаку TIE-истребителей' : 'атаку НЛО';
 }
 
 function updateHud() {
@@ -176,7 +177,9 @@ function updateHud() {
 function showMissionResult(won) {
   lowScoreMeme.hidden = settings.id !== 'ai-exam' || won || state.score >= LOW_SCORE_THRESHOLD;
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
-  overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
+  overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт')
+    : settings.theme === 'star-wars' ? (won ? 'Звезда Смерти уничтожена!' : 'Империя наносит ответный удар')
+    : status.textContent;
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
   overlayCopy.textContent = state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
@@ -259,6 +262,9 @@ function togglePause() {
   if (mode === 'playing' || mode === 'paused') setPaused(mode === 'playing');
 }
 
+const masthead = { eyebrow: document.querySelector('.masthead .eyebrow'), edition: document.querySelector('.edition-number') };
+const mastheadDefaults = { eyebrow: masthead.eyebrow.textContent, edition: masthead.edition.textContent };
+
 function updateMissionBriefing() {
   document.documentElement.toggleAttribute('data-escape', Boolean(suspendedMission));
   switchButton.textContent = suspendedMission ? 'Вернуться к миссии' : 'Сыграть наоборот';
@@ -280,6 +286,9 @@ function updateMissionBriefing() {
   }
   bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
+  const starWars = settings.theme === 'star-wars';
+  masthead.eyebrow.textContent = starWars ? 'Давным-давно в далёкой-далёкой галактике…' : mastheadDefaults.eyebrow;
+  masthead.edition.textContent = starWars ? 'IV' : mastheadDefaults.edition;
   if (settings.theme === 'voxel') oiiaTrack.pause();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;

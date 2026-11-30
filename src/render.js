@@ -49,25 +49,137 @@ const PALETTES = {
     rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
     ship: '#fff0fa', shipFill: '#ed2595',
   },
+  'star-wars': {
+    background: '#020306', grid: null, star: '#ffffff', faintStar: '#5b6270',
+    rock: '#9a8f82', rockFill: '#3d3833', crater: '#26221f',
+    shot: '#ff3b30', flame: '#ffb347',
+    ship: '#e9ecef', shipFill: '#6b717a',
+  },
 };
 
-function drawSpaceField(ctx, palette, pink) {
+// Star Wars theme: Death Star in the sky, X-wing for the player, TIE fighters for enemies.
+function drawDeathStar(ctx) {
+  const x = 800, y = 118, r = 84;
+  ctx.save();
+  const shade = ctx.createRadialGradient(x - 30, y - 34, 10, x, y, r);
+  shade.addColorStop(0, '#8b9097'); shade.addColorStop(0.7, '#4a4e55'); shade.addColorStop(1, '#202227');
+  ctx.fillStyle = shade;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = '#1a1c20'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x - r, y + 4); ctx.lineTo(x + r, y + 4); ctx.stroke();
+  ctx.strokeStyle = '#5c6068'; ctx.lineWidth = 0.6;
+  for (const band of [22, 44, 66]) {
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(x - r, y + 4 + side * band); ctx.lineTo(x + r, y + 4 + side * band); ctx.stroke();
+    }
+  }
+  // Superlaser dish
+  ctx.fillStyle = '#33363c'; ctx.strokeStyle = '#6d727a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x - 30, y - 30, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - 30, y - 30, 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.arc(x - 30, y - 30, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Large rocks split along this seam (see resolveHits); it follows the rock's local x axis.
+function drawSeam(ctx, palette) {
+  ctx.clip();
+  ctx.strokeStyle = palette.shot;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-RADII[3], 0); ctx.lineTo(-15, 0); ctx.lineTo(-7, -3);
+  ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
+  ctx.stroke();
+}
+
+// Irregular outline whose jitter is stable per asteroid id.
+function rockOutline(ctx, rock) {
+  const radius = RADII[rock.size];
+  ctx.beginPath();
+  for (let vertex = 0; vertex < 11; vertex++) {
+    const angle = vertex / 11 * Math.PI * 2;
+    const r = radius * (0.8 + Math.abs(Math.sin(rock.id * 7.3 + vertex * 12.9)) * 0.22);
+    if (vertex === 0) ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+    else ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+  }
+  ctx.closePath();
+}
+
+function drawCrateredRock(ctx, rock, palette) {
+  // Cratered space rock; the outline jitter is stable per asteroid id.
+  const radius = RADII[rock.size];
+  ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+  ctx.strokeStyle = palette.rock; ctx.fillStyle = palette.rockFill;
+  rockOutline(ctx, rock);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = palette.crater;
+  for (let k = 0; k < rock.size + 1; k++) {
+    const a = rock.id * 2.1 + k * 2.4;
+    const d = radius * (0.2 + 0.35 * ((k * 0.37 + rock.id * 0.11) % 1));
+    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, radius * 0.14, 0, Math.PI * 2); ctx.fill();
+  }
+  if (rock.size === 3) {
+    rockOutline(ctx, rock);
+    drawSeam(ctx, palette);
+  }
+}
+
+function drawXWing(ctx, palette) {
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 1.6;
+  // S-foils in attack position: wings with laser cannons at the tips.
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(-4, side * 2); ctx.lineTo(-9, side * 15); ctx.lineTo(-3, side * 15); ctx.lineTo(3, side * 3); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, side * 15); ctx.lineTo(10, side * 15); ctx.stroke();
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(-6, side * 15 - 1, 4, 2); ctx.fillStyle = palette.shipFill;
+  }
+  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(4, -3); ctx.lineTo(-11, -3.5); ctx.lineTo(-11, 3.5); ctx.lineTo(4, 3); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1b2430'; ctx.fillRect(-1, -1.6, 6, 3.2);
+}
+
+function drawTie(ctx) {
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#cfd3d8'; ctx.fillStyle = '#2b2f36'; ctx.lineWidth = 2;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + Math.PI / 6;
+      const px = side * 20 + Math.cos(a) * 4, py = Math.sin(a) * 22;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(side * 9, 0); ctx.lineTo(side * 18, 0); ctx.stroke();
+  }
+  ctx.fillStyle = '#4b5059';
+  ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#9aa1ab'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.stroke();
+}
+
+function drawSpaceField(ctx, palette, theme) {
+  const starWars = theme === 'star-wars';
   ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  ctx.strokeStyle = palette.grid;
-  ctx.lineWidth = 0.5;
-  for (let x = 0; x < WORLD.width; x += 80) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
+  if (palette.grid) {
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 0.5;
+    for (let x = 0; x < WORLD.width; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
+    }
+    for (let y = 0; y < WORLD.height; y += 80) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
+    }
   }
-  for (let y = 0; y < WORLD.height; y += 80) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
-  }
-  for (let i = 0; i < 65; i++) {
+  // Star Wars space has no grid and a denser, differently scattered starfield.
+  for (let i = 0; i < (starWars ? 140 : 65); i++) {
     ctx.fillStyle = i % 4 === 0 ? palette.star : palette.faintStar;
     const x = (i * 137.3) % WORLD.width;
-    const y = (i * 97.7) % WORLD.height;
+    const y = (starWars ? i * 211.9 : i * 97.7) % WORLD.height;
     ctx.fillRect(x, y, 1.5, 1.5);
-    if (pink && i % 4 === 0) {
+    if (theme === 'pink' && i % 4 === 0) {
       ctx.fillRect(x - 3, y, 7.5, 1.5);
       ctx.fillRect(x, y - 3, 1.5, 7.5);
     }
@@ -142,9 +254,11 @@ export function createRenderer(canvas) {
   return function render(state, thrust = false, theme = 'classic') {
     const palette = PALETTES[theme] || PALETTES.classic;
     const voxel = theme === 'voxel';
+    const starWars = theme === 'star-wars';
     const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);
     if (voxel) drawVoxelField(ctx);
-    else drawSpaceField(ctx, palette, theme === 'pink');
+    else drawSpaceField(ctx, palette, theme);
+    if (starWars) drawDeathStar(ctx);
     if (state.settings.mode === ESCAPE_MODE) {
       drawEscape(state);
       return;
@@ -187,6 +301,7 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
       wrapped(rock, () => {
+        if (starWars) { drawCrateredRock(ctx, rock, palette); return; }
         if (voxel) {
           drawVoxelAsteroid(ctx, RADII[rock.size], rock.size === 3);
           return;
@@ -194,26 +309,23 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
         drawRock(RADII[rock.size], rock.id);
-        if (rock.size === 3) {
-          ctx.clip();
-          ctx.strokeStyle = palette.shot;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-RADII[3], 0); ctx.lineTo(-15, 0); ctx.lineTo(-7, -3);
-          ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
-          ctx.stroke();
-        }
+        if (rock.size === 3) drawSeam(ctx, palette);
       }, wraps);
     }
     ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {
       wrapped(shot, () => {
-        if (voxel) ctx.fillRect(-3, -3, 6, 6);
+        if (starWars) {
+          // Blaster bolt: a short streak along the flight direction.
+          ctx.rotate(Math.atan2(shot.vy, shot.vx));
+          ctx.fillRect(-9, -1.5, 18, 3);
+        } else if (voxel) ctx.fillRect(-3, -3, 6, 6);
         else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }
       }, wraps);
     }
     if (state.ufo) {
       wrapped(state.ufo, () => {
+        if (starWars) { drawTie(ctx); return; }
         if (voxel) {
           drawVoxelSentinel(ctx, state.elapsed);
           return;
@@ -225,7 +337,7 @@ export function createRenderer(canvas) {
         for (const x of [-13, 0, 13]) { ctx.beginPath(); ctx.arc(x, 3, 2, 0, Math.PI * 2); ctx.fill(); }
       }, false);
     }
-    ctx.fillStyle = '#ff628c';
+    ctx.fillStyle = starWars ? '#5dff6a' : '#ff628c';
     for (const shot of state.enemyBullets) {
       if (voxel) {
         ctx.fillStyle = '#a44841';
@@ -256,6 +368,7 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = palette.flame;
         ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
       }
+      if (starWars) { drawXWing(ctx, palette); return; }
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
       drawShipHull();
     }, wraps);
