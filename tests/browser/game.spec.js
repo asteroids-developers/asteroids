@@ -43,6 +43,18 @@ test('pause freezes the simulation and resumes through the button', async ({ pag
   await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
 });
 
+for (const key of ['KeyP', 'Space', 'Enter']) {
+  test(`focused pause button resumes with ${key}`, async ({ page }) => {
+    await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+    await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+    const resume = page.getByRole('button', { name: 'Продолжить', exact: true });
+    await resume.focus();
+    await page.keyboard.press(key);
+    await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+    await expect(page.locator('#game')).toBeFocused();
+  });
+}
+
 test('a reproducible hit updates score in the DOM', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
