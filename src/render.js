@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { PARRY } from './game/parry.js';
 import { RALLY } from './game/rally.js';
 
 const PALETTES = {
@@ -142,6 +143,23 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#ff628c';
     for (const shot of state.enemyBullets) {
       ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (state.parry) {
+      // Returned shots have a distinctive white head and a blue reverse trail.
+      for (const shot of state.parry.reflected) {
+        const scale = 24 / PARRY.speed;
+        ctx.strokeStyle = '#87d9ff'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(shot.x - shot.vx * scale, shot.y - shot.vy * scale); ctx.lineTo(shot.x, shot.y); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(shot.x, shot.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      if (state.status === 'playing') wrapped(state.ship, () => {
+        const active = state.parry.remaining > 0;
+        ctx.strokeStyle = active ? '#e1f7ff' : state.parry.cooldown > 0 ? '#42627a' : '#87d9ff';
+        ctx.fillStyle = '#87d9ff22'; ctx.lineWidth = active ? 4 : 1;
+        ctx.setLineDash(active ? [] : [4, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, PARRY.radius, 0, Math.PI * 2);
+        if (active) ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      });
     }
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;

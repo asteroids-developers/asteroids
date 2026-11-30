@@ -2,6 +2,7 @@ import './style.css';
 import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
+import { PARRY } from './game/parry.js';
 import { RALLY } from './game/rally.js';
 
 const canvas = document.querySelector('#game');
@@ -59,6 +60,14 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
+  document.querySelector('#parry-hud').hidden = !state.parry;
+  if (state.parry) {
+    document.querySelector('[data-testid="parry-count"]').textContent = 'Возвращено ' + state.parry.returned + '/' + PARRY.target;
+    document.querySelector('[data-testid="parry-status"]').textContent = state.parry.remaining > 0
+      ? 'Отражатель активен · ' + state.parry.remaining.toFixed(2) + ' с'
+      : state.parry.cooldown > 0 ? 'Перезарядка · ' + state.parry.cooldown.toFixed(1) + ' с'
+      : state.parry.held ? 'Отпустите пробел для отражения' : 'Пробел · отражатель готов';
+  }
   if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
@@ -73,6 +82,11 @@ function updateHud() {
     objectiveProgress.textContent = 'До закрытия: ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.settings.durationSeconds - state.elapsed;
+  } else if (state.parry) {
+    objective.textContent = 'Сбейте два НЛО их же выстрелами';
+    objectiveProgress.textContent = 'Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    missionProgress.max = PARRY.target;
+    missionProgress.value = state.parry.returned;
   } else if (state.settings.mode === 'clear') {
     const total = state.settings.asteroidCount * 7;
     objective.textContent = 'Очистите одну волну';
@@ -98,8 +112,10 @@ function finish() {
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
   overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
-  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
-  overlayCopy.textContent = state.rally
+  const result = state.parry ? 'Оба отправления возвращены!' : state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
+  overlayCopy.textContent = state.parry
+    ? (won ? result : state.parry.reason === 'timeout' ? 'Время вышло. Два НЛО нужно сбить до конца отсчёта.' : 'Корабль потерян. Отражатель ловит только выстрелы — обходите астероиды и НЛО.') + ' Возвращено: ' + state.parry.returned + '/2. Результат: ' + state.score + ' очков.'
+    : state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
@@ -144,7 +160,9 @@ function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'parry-duel' ? 'Дуэль · ' + settings.durationSeconds + ' с' : settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#fire-control').textContent = settings.mode === 'parry-duel' ? 'Отражатель' : 'Огонь';
+  canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — ' + (settings.mode === 'parry-duel' ? 'отражатель.' : 'огонь.'));
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();

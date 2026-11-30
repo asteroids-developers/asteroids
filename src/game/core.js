@@ -4,6 +4,7 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { createParry, prepareParry, advanceParry, PARRY } from './parry.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 
@@ -11,14 +12,15 @@ export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
-  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && !['survival', 'parry-duel'].includes(mode))) throw new TypeError('UFO requires survival or parry-duel mode and a boolean flag');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'parry-duel'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
   if (!Number.isFinite(spawnIntervalSeconds) || spawnIntervalSeconds < 0.25 || spawnIntervalSeconds > 10) {
     throw new RangeError('spawnIntervalSeconds must be between 0.25 and 10');
   }
+  if (mode === 'parry-duel' && !ufoEnabled) throw new TypeError('parry-duel requires UFO');
   if (mode === 'dream-rally' && durationSeconds < 45) throw new RangeError('dream-rally needs at least 45 seconds');
   if (!Number.isSafeInteger(seed)) throw new TypeError('seed must be a safe integer');
   if (!Number.isInteger(asteroidCount) || asteroidCount < 1 || asteroidCount > 30) {
@@ -42,6 +44,7 @@ export function createGame({
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'parry-duel') state.parry = createParry();
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
@@ -79,7 +82,7 @@ function steer(state, input, dt) {
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
   move(ship, dt);
-  if (input.fire && ship.cooldown <= 0) {
+  if (!state.parry && input.fire && ship.cooldown <= 0) {
     const powered = state.rally?.powerRemaining > 0;
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
@@ -132,6 +135,7 @@ function damageShip(state) {
     state.ship.invulnerable = 1;
     return;
   }
+  if (state.parry) state.parry.remaining = 0;
   state.lives--;
   if (state.lives === 0) {
     state.status = 'gameover';
@@ -148,9 +152,11 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
-  if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
-  state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  const timed = survival || Boolean(state.parry);
+  if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
+  state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.rally) prepareRally(state, input, dt);
+  if (state.parry) prepareParry(state, input);
   steer(state, input, dt);
   for (const rock of state.asteroids) {
     if (survival) {
@@ -173,9 +179,15 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   }
   state.bullets = state.bullets.filter(shot => shot.ttl > 0);
   updateUfo(state, dt);
+  if (state.parry) advanceParry(state, previous, dt);
   resolveHits(state);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.parry) {
+    if (state.elapsed >= state.settings.durationSeconds) { state.status = 'gameover'; state.parry.reason = 'timeout'; }
+    else if (state.parry.returned >= PARRY.target) state.status = 'won';
+    return state;
+  }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;
