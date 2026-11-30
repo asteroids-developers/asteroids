@@ -7,7 +7,13 @@ import { createGame, stepGame } from '../../src/game/core.js';
 const fixture = { id: 'example', title: 'Пример', description: 'Учебный сектор', seed: 42, asteroidCount: 5, asteroidSpeed: 1 };
 const presets = () => readdirSync(new URL('../../src/missions/presets/', import.meta.url))
   .filter(name => name.endsWith('.json'))
-  .map(name => JSON.parse(readFileSync(new URL('../../src/missions/presets/' + name, import.meta.url), 'utf8')));
+  .map(name => {
+    const file = new URL('../../src/missions/presets/' + encodeURIComponent(name), import.meta.url);
+    const mission = JSON.parse(readFileSync(file, 'utf8'));
+    const expected = mission.id + '.json';
+    assert.equal(name, expected, `Preset filename ${name} must match mission id: expected ${expected}`);
+    return mission;
+  });
 
 test('all checked-in missions satisfy the contract and start a game', () => {
   const missions = loadMissions(presets());
