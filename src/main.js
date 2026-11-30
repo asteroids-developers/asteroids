@@ -161,7 +161,7 @@ function updateHud() {
     const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
     const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
     objective.textContent = state.gravity ? 'Выживите у чёрной дыры · ' + state.settings.durationSeconds + ' с'
-      : survivalGoal + state.settings.durationSeconds + ' секунд';
+      : survivalGoal + state.settings.durationSeconds + ' с';
     objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;

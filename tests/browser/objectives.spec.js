@@ -27,7 +27,7 @@ test('clear mission shows a finite objective, wins and resets on replay', async 
 test('survival shows its timer, freezes on pause and wins at the deadline', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Миссия', { exact: true }).selectOption('rock-garden');
-  await expect(page.getByTestId('objective')).toHaveText('Продержитесь 60 секунд');
+  await expect(page.getByTestId('objective')).toHaveText('Продержитесь 60 с');
   await expect(page.getByTestId('objective-progress')).toHaveText('Осталось 60 с');
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
@@ -77,3 +77,22 @@ test('last-life collision at the deadline displays defeat rather than victory', 
   await expect(page.getByRole('heading', { name: 'Полёт завершён' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Миссия выполнена' })).toBeHidden();
 });
+
+for (const { mission, prefix } of [
+  { mission: 'short-dash', prefix: 'Продержитесь ' },
+  { mission: 'uninvited-guest', prefix: 'Переживите атаку НЛО · ' },
+  { mission: 'block-rift', prefix: 'Переживите атаку Стража · ' },
+]) {
+  test(`survival duration uses an invariant seconds unit in ${mission}`, async ({ page }) => {
+    await page.goto('/?mission=' + mission);
+    for (const durationSeconds of [1, 2, 5, 11, 21, 22]) {
+      await page.evaluate(duration => {
+        const api = window.__ASTEROIDS_TEST__;
+        const state = api.getState();
+        state.settings.durationSeconds = duration;
+        api.setState(state);
+      }, durationSeconds);
+      await expect(page.getByTestId('objective')).toHaveText(prefix + durationSeconds + ' с');
+    }
+  });
+}
