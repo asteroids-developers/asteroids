@@ -168,6 +168,8 @@ canvas { width: 100%; height: auto; display: block; outline-offset: -4px !import
 :root[data-escape] .mission-only { display: none; }
 #escape-countdown { color: var(--mint); font: 28px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .overlay-card { text-align: center; max-width: 390px; }
+.overlay:has(.low-score-meme:not([hidden])) { overflow-y: auto; align-items: safe center; }
+.low-score-meme { display: block; width: clamp(90px, 18vw, 180px); max-width: 100%; height: auto; margin: 0 auto 12px; border-radius: 6px; }
 .overlay-card .eyebrow { color: var(--mint); font-size: 10px; display: block; }
 .overlay h2 { margin: 0 0 16px; font-size: clamp(25px, 3vw, 40px); letter-spacing: -.035em; }
 .overlay p { margin: 0 auto 26px; color: #aebed0; font-size: 14px; line-height: 1.7; }

@@ -31,6 +31,8 @@ const rallyStage = document.querySelector('#rally-stage');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
+const lowScoreMeme = document.querySelector('#low-score-meme');
+const LOW_SCORE_THRESHOLD = 100;
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -111,6 +113,7 @@ function updateHud() {
 }
 
 function showMissionResult(won) {
+  lowScoreMeme.hidden = settings.id !== 'ai-exam' || won || state.score >= LOW_SCORE_THRESHOLD;
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
@@ -152,6 +155,7 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function start() {
+  lowScoreMeme.hidden = true;
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
@@ -218,6 +222,7 @@ function updateMissionBriefing() {
 }
 
 function showReady() {
+  lowScoreMeme.hidden = true;
   mode = 'ready';
   held.clear();
   accumulator = 0;
