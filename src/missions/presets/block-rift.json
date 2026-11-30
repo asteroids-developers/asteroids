@@ -1,0 +1,13 @@
+{
+  "id": "block-rift",
+  "title": "Кубический разлом",
+  "description": "Продержитесь 45 секунд среди каменных кубов. Отпустив тягу, планёр продолжит скользить. Страж целится в корабль. Сбейте его за 200 очков.",
+  "seed": 418,
+  "asteroidCount": 5,
+  "asteroidSpeed": 1.05,
+  "mode": "survival",
+  "durationSeconds": 45,
+  "spawnIntervalSeconds": 2,
+  "ufoEnabled": true,
+  "theme": "voxel"
+}
