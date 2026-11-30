@@ -209,7 +209,8 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     rock.angle += rock.spin * dt;
   }
   if (survival) state.asteroids = state.asteroids.filter(rock =>
-    rock.x >= -RADII[rock.size] && (rock.vx <= 0 || rock.x <= WORLD.width + RADII[rock.size]));
+    (rock.vx > 0 || rock.x >= -RADII[rock.size])
+    && (rock.vx <= 0 || rock.x <= WORLD.width + RADII[rock.size]));
   for (const shot of state.bullets) {
     move(shot, dt);
     shot.ttl -= dt;

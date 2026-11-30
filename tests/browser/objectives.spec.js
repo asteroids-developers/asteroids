@@ -77,3 +77,31 @@ test('last-life collision at the deadline displays defeat rather than victory', 
   await expect(page.getByRole('heading', { name: 'Полёт завершён' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Миссия выполнена' })).toBeHidden();
 });
+
+for (const mission of ['rock-garden', 'barbie-dream-orbit']) {
+  test(`left-edge seam fragments return to the visible field in ${mission}`, async ({ page }) => {
+    await page.goto('/?mission=' + mission);
+    await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+    const result = await page.evaluate(() => {
+      const api = window.__ASTEROIDS_TEST__;
+      const state = api.getState();
+      Object.assign(state.ship, { x: 60, y: 100, vx: 0, vy: 0, invulnerable: 0 });
+      state.asteroids = [{ id: 100, x: -30, y: 100, vx: -60, vy: 0, size: 3, angle: 0, spin: 0 }];
+      state.bullets = [{ id: 101, x: 0, y: 100, vx: 550, vy: 0, ttl: 1 }];
+      state.nextId = 200;
+      state.spawnCountdown = 10;
+      if (state.rally) state.rally.pickups = [];
+      api.setState(state);
+      api.advance();
+      const returning = api.getState().asteroids.find(piece => piece.vx > 0);
+      api.advance();
+      const remainingIds = api.getState().asteroids.map(piece => piece.id);
+      for (let frame = 0; frame < 120 && api.getState().lives === 3; frame++) api.advance();
+      return { returningId: returning.id, remainingIds, lives: api.getState().lives };
+    });
+    expect(result.remainingIds).toEqual([result.returningId]);
+    expect(result.lives).toBe(2);
+    await expect(page.getByTestId('lives')).toHaveText('2');
+    await expect(page.getByTestId('score')).toHaveText('20');
+  });
+}
