@@ -19,12 +19,18 @@ test('tow mission captures once per E press, pauses, breaks a stretched tether a
   const attached = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().tow.tetherId);
   await page.clock.runFor(100);
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().tow.tetherId)).toBe(attached);
-  await page.keyboard.up('KeyE'); await page.keyboard.press('KeyP');
+  await page.keyboard.press('KeyP');
   await expect(page.getByTestId('game-status')).toHaveText('Пауза');
   const paused = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
   await page.clock.runFor(1500);
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(paused);
   await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await page.clock.runFor(50);
+  // Repeating the still-held E after pause must not release the tether.
+  await page.keyboard.down('KeyE');
+  await page.clock.runFor(50);
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().tow.tetherId)).toBe(attached);
+  await page.keyboard.up('KeyE');
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__, s = api.getState(); s.ship.x = 400;
     api.setState(s); api.advance();
