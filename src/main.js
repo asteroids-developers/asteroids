@@ -3,14 +3,19 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { createHighScores } from './high-scores.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
 const overlay = document.querySelector('#overlay');
 const startButton = document.querySelector('#start');
 const pauseButton = document.querySelector('#pause');
+const oiiaTrack = document.querySelector('#oiia-track');
+oiiaTrack.volume = 0.35;
 const status = document.querySelector('[data-testid="game-status"]');
 const score = document.querySelector('[data-testid="score"]');
+const bestScore = document.querySelector('[data-testid="best-score"]');
+const highScores = createHighScores();
 const lives = document.querySelector('[data-testid="lives"]');
 const fieldValue = document.querySelector('[data-testid="field-value"]');
 const fieldLabel = document.querySelector('#field-label');
@@ -91,6 +96,7 @@ function updateHud() {
 }
 
 function finish() {
+  bestScore.textContent = highScores.record(settings.id, state.score);
   missionPicker.disabled = false;
   mode = 'ended';
   held.clear();
@@ -117,6 +123,21 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function start() {
+  if (!document.body.classList.contains('flight-effects-active')) {
+    document.body.classList.add('flight-effects-active');
+    window.setTimeout(() => {
+      const cats = document.querySelector('.oiia-cats');
+      const mirroredCats = cats.cloneNode(true);
+      const invertedCats = cats.cloneNode(true);
+      mirroredCats.classList.add('oiia-cats-mirrored');
+      invertedCats.classList.add('oiia-cats-inverted');
+      cats.after(mirroredCats, invertedCats);
+      document.body.classList.add('flight-effects-surge');
+    }, 30_000);
+  }
+  if (oiiaTrack.paused) {
+    oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
+  }
   missionPicker.disabled = true;
   state = createGame(settings);
   mode = 'playing';
@@ -141,6 +162,7 @@ function togglePause() {
 }
 
 function updateMissionBriefing() {
+  bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
