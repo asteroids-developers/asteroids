@@ -4,7 +4,9 @@ import './style.css';
 import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
+import { TOW } from './game/tow.js';
 import { RALLY } from './game/rally.js';
+import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
 
@@ -30,6 +32,9 @@ const objectiveProgress = document.querySelector('[data-testid="objective-progre
 const missionProgress = document.querySelector('#mission-progress');
 const rallyHud = document.querySelector('#rally-hud');
 const rallyStage = document.querySelector('#rally-stage');
+const gravityHud = document.querySelector('#gravity-hud');
+const gravityStatus = document.querySelector('#gravity-status');
+const gravityAbsorbed = document.querySelector('#gravity-absorbed');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
@@ -37,6 +42,8 @@ const controlScheme = document.querySelector('#control-scheme');
 const turnKeys = document.querySelector('#turn-keys');
 const turnPointer = document.querySelector('#turn-pointer');
 const controlNote = document.querySelector('#control-note');
+const lowScoreMeme = document.querySelector('#low-score-meme');
+const LOW_SCORE_THRESHOLD = 100;
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -107,6 +114,7 @@ function input() {
     pointer: pointerTarget(),
     thrust: up,
     fire: held.has('Space'),
+    tow: held.has('KeyE'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
 }
@@ -119,7 +127,8 @@ function updateHud() {
   rescueUI.update(state, mode);
   if (state.rescue) {
     score.textContent = state.score; lives.textContent = state.lives; fieldValue.textContent = '—';
-    rallyHud.hidden = true; missionProgress.hidden = false; missionProgress.max = 4;
+    rallyHud.hidden = true; gravityHud.hidden = true; document.querySelector('#tow-hud').hidden = true;
+    missionProgress.hidden = false; missionProgress.max = 4;
     missionProgress.value = state.rescue.beacons;
     objective.textContent = 'Верните корабль со страницы в игровое поле';
     objectiveProgress.textContent = 'Маяки: ' + Math.min(3, state.rescue.beacons) + ' / 3' + (state.rescue.beacons >= 3 ? ' · Шлюз готов' : '');
@@ -139,7 +148,36 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
-  if (state.rally) {
+  gravityHud.hidden = !state.gravity;
+  if (state.gravity) {
+    const phase = gravityPhase(state.elapsed);
+    const remaining = Math.ceil(GRAVITY.period - state.elapsed % GRAVITY.period);
+    gravityHud.dataset.phase = phase;
+    const gravityMessage = phase === 'surge' ? 'ВСПЛЕСК · ПРИТЯЖЕНИЕ ×1,8'
+      : phase === 'warning' ? 'ВНИМАНИЕ · ВСПЛЕСК ЧЕРЕЗ ' + remaining + ' с'
+      : 'ДО ВСПЛЕСКА · ' + remaining + ' с';
+    if (gravityStatus.textContent !== gravityMessage) gravityStatus.textContent = gravityMessage;
+    gravityAbsorbed.textContent = state.gravity.absorbed;
+  }
+  document.querySelector('#tow-hud').hidden = !state.tow;
+  if (state.tow) {
+    const cargo = state.tow.cargo.find(c => c.id === state.tow.tetherId);
+    const cargoSpeed = cargo ? Math.hypot(cargo.vx, cargo.vy) : 0;
+    document.querySelector('#tow-cargo-status').textContent = cargo
+      ? 'На тросе: №' + cargo.label + ' · ' + cargoSpeed.toFixed(1).replace('.', ',') + ' px/с · ' + (cargoSpeed > TOW.deliverySpeed ? 'Слишком быстро' : 'Скорость для дока') + ' (≤ ' + TOW.deliverySpeed + ')'
+      : 'Трос свободен · E, чтобы взять груз';
+    document.querySelector('#tow-cargo-health').textContent = [1, 2, 3].map(label => {
+      const c = state.tow.cargo.find(item => item.label === label);
+      return '№' + label + ': ' + (c ? c.hp + '/3 HP' : 'доставлен');
+    }).join(' · ');
+    document.querySelector('#tow-message').textContent = state.tow.message;
+  }
+  if (state.tow) {
+    objective.textContent = 'Доставьте 3 капсулы в док';
+    objectiveProgress.textContent = 'Доставлено ' + state.tow.deliveredIds.length + ' / 3 · Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    missionProgress.max = 3;
+    missionProgress.value = state.tow.deliveredIds.length;
+  } else if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
     rallyStage.textContent = stages[rally.phase];
@@ -163,7 +201,8 @@ function updateHud() {
     const timeLeft = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
     const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
     const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
-    objective.textContent = survivalGoal + state.settings.durationSeconds + ' секунд';
+    objective.textContent = state.gravity ? 'Выживите у чёрной дыры · ' + state.settings.durationSeconds + ' с'
+      : survivalGoal + state.settings.durationSeconds + ' секунд';
     objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
@@ -174,16 +213,24 @@ function updateHud() {
 }
 
 function showMissionResult(won) {
+  lowScoreMeme.hidden = settings.id !== 'ai-exam' || won || state.score >= LOW_SCORE_THRESHOLD;
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
-  overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
+  overlayTitle.textContent = state.tow ? (won ? 'Груз дома' : 'Эвакуация прервана') : state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
+  overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
   if (state.rescue) {
     overlayTitle.textContent = 'Вы спасли корабль. И вышли за рамки.';
     overlayCopy.textContent = 'Три маяка, один шлюз и целая страница приключения. Корабль снова дома. 300 очков!';
     startButton.textContent = 'Повторить миссию';
     return;
   }
+
   const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
-  overlayCopy.textContent = state.rally
+  overlayCopy.textContent = state.tow
+    ? (won ? 'Все три капсулы доставлены. '
+      : state.tow.reason === 'timeout' ? 'Время вышло. Заходите в док на малой скорости и отпускайте груз. '
+      : state.tow.reason === 'cargo-destroyed' ? 'Капсула уничтожена. Расчистите путь огнём и избегайте резких рывков. '
+      : 'Корабль потерян. Берегите жизни: после удара трос отпускается. ') + 'Ваш результат: ' + state.score + ' очков.'
+    : state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
@@ -242,6 +289,8 @@ function startOiiaEffects() {
 
 function start() {
   actions.clear();
+  lowScoreMeme.hidden = true;
+
   startOiiaEffects();
   missionPicker.disabled = settings.mode !== 'beyond-frame';
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
@@ -268,6 +317,8 @@ function togglePause() {
 }
 
 function updateMissionBriefing() {
+  document.querySelector('#tow-control').hidden = Boolean(suspendedMission) || settings.mode !== 'space-tow';
+  if (suspendedMission) document.querySelector('#tow-hud').hidden = true;
   document.documentElement.toggleAttribute('data-escape', Boolean(suspendedMission));
   switchButton.textContent = suspendedMission ? 'Вернуться к миссии' : 'Сыграть наоборот';
   canvas.setAttribute('aria-label', suspendedMission ? 'Игровое поле. Вы — астероид. Стрелки или WASD — движение.' : flightAriaLabel);
@@ -279,6 +330,7 @@ function updateMissionBriefing() {
     document.querySelector('#flight-label').textContent = 'ЗА АСТЕРОИД';
     document.querySelector('#dash-control').hidden = true;
     rallyHud.hidden = true;
+    gravityHud.hidden = true;
     objective.textContent = 'Уклоняйтесь от выстрелов';
     objectiveProgress.textContent = 'До первого попадания';
     missionProgress.hidden = false;
@@ -290,13 +342,20 @@ function updateMissionBriefing() {
   if (settings.theme === 'voxel' || settings.mode === 'beyond-frame') oiiaTrack.pause();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'beyond-frame' ? 'Три маяка · вся страница' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'beyond-frame' ? 'Три маяка · вся страница' : settings.mode === 'space-tow' ? '3 капсулы · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  canvas.setAttribute('aria-label', settings.mode === 'beyond-frame'
+    ? 'Миссия на странице. Tab — переход между маяками, Enter или пробел — действие.'
+    : 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'space-tow' ? ' E — взять или отпустить трос.' : ''));
+
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
-  overlayCopy.textContent = settings.description;
+  overlayCopy.textContent = settings.gravityEnabled
+    ? 'Выживите ' + settings.durationSeconds + ' с. Обходите ядро по касательной; кольцо предупредит об усилении притяжения.'
+    : settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }
 
 function showReady() {
+  lowScoreMeme.hidden = true;
   mode = 'ready';
   held.clear();
   actions.clear();
@@ -350,7 +409,7 @@ document.addEventListener('pointerout', event => {
 });
 document.addEventListener('pointerleave', releasePointer, true);
 document.addEventListener('pointercancel', releasePointer);
-const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
+const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight']);
 const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
   if (event.target.closest?.('button, select, input, textarea, a')) return;
@@ -359,11 +418,13 @@ window.addEventListener('keydown', event => {
     togglePause();
   } else if ((suspendedMission ? escapeKeys : gameKeys).has(event.code) && mode === 'playing') {
     event.preventDefault();
+    // Ignore OS repeats after pause or mission changes.
     if (!event.repeat) {
       held.add(event.code);
       if (event.code === 'Space') actions.push('fire');
       if (event.code.startsWith('Shift')) actions.push('dash');
     }
+
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));

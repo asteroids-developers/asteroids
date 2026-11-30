@@ -25,6 +25,14 @@
   </div>
   <div class="oiia-tint" aria-hidden="true"></div>
   <audio id="oiia-track" src="/src/oiia-track.mp3" preload="none" loop></audio>
+  <aside class="video-panel" aria-label="Видео Subway Surfers">
+    <div class="video-heading">
+      <p class="eyebrow">ФОНОВОЕ ВИДЕО</p>
+      <h2>Subway Surfers</h2>
+      <a href="https://www.youtube.com/watch?v=QPW3XwBoQlw" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+    </div>
+    <iframe src="https://www.youtube.com/embed/QPW3XwBoQlw?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=QPW3XwBoQlw&amp;playsinline=1&amp;disablekb=1&amp;rel=0" title="Прохождение Subway Surfers" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  </aside>
   <main class="shell">
     <header class="masthead">
       <div><p class="eyebrow">AIDEV / ЛАБОРАТОРИЯ ПОЛЁТОВ</p><h1>ASTEROIDS<span class="title-dot">.</span></h1></div>
@@ -54,9 +62,15 @@
               <span id="overlay-tag" class="eyebrow">ПРЕДПОЛЁТНЫЙ БРИФИНГ</span>
               <h2 id="overlay-title">Готовы к вылету?</h2>
               <p id="overlay-copy">Три жизни. Бесконечный космос.<br>Держите курс и не забывайте про инерцию.</p>
+              <img id="low-score-meme" class="low-score-meme" src="/src/assets/low-score-meme.jpg" width="640" height="640" alt="Мем: шимпанзе отказывается от мозга. Надпись: No Thanks I Use AI." hidden>
               <button id="start" class="button primary">Начать полёт <span aria-hidden="true">↗</span></button>
             </div>
           </section>
+        </div>
+        <div id="tow-hud" class="tow-hud" hidden>
+          <strong id="tow-cargo-status"></strong>
+          <span id="tow-cargo-health"></span>
+          <span id="tow-message"></span>
         </div>
         <div id="rally-hud" class="rally-hud" hidden>
           <strong id="rally-stage">01 / ПРИГЛАШЕНИЯ</strong>
@@ -64,6 +78,11 @@
           <span>ЩИТ <b id="rally-shield">нет</b></span>
           <span>РЫВОК <b id="rally-dash">SHIFT · ГОТОВ</b></span>
           <span>ЗАЛП <b id="rally-power">обычный</b></span>
+        </div>
+        <div id="gravity-hud" class="gravity-hud" hidden>
+          <strong id="gravity-status" role="status">ДО ВСПЛЕСКА · 15 с</strong>
+          <span>ПОГЛОЩЕНО АСТЕРОИДОВ <b id="gravity-absorbed">0</b></span>
+          <span>ПРОЛЕТАЙТЕ ПО КАСАТЕЛЬНОЙ · ИЗБЕГАЙТЕ ЯДРА</span>
         </div>
         <div class="flight-footer">
           <span id="flight-label">СЕКТОР 01 / УЧЕБНЫЙ ВЫЛЕТ</span>
@@ -93,6 +112,7 @@
           <div class="control-row mission-only"><span>Огонь</span><kbd class="wide">Пробел</kbd></div>
           <div class="control-row escape-only"><span>Движение</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span></div>
           <div class="control-row"><span>Пауза</span><kbd>P</kbd></div>
+          <div id="tow-control" class="control-row" hidden><span>Взять / отпустить трос</span><kbd>E</kbd></div>
           <div id="dash-control" class="control-row" hidden><span>Защитный рывок</span><kbd class="wide">Shift</kbd></div>
           <p id="control-note" class="control-note mission-only">Также: A/D — поворот, W — тяга.<br>Корабль проходит сквозь края поля.</p>
           <p class="control-note escape-only">Можно двигаться и клавишами WASD. Астероид и снаряды проходят сквозь края поля.</p>
