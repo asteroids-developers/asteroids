@@ -34,6 +34,10 @@ const rallyStage = document.querySelector('#rally-stage');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
+const controlScheme = document.querySelector('#control-scheme');
+const turnKeys = document.querySelector('#turn-keys');
+const turnPointer = document.querySelector('#turn-pointer');
+const controlNote = document.querySelector('#control-note');
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -53,6 +57,36 @@ let suspendedMission = null;
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
+// Last client coordinates of the pointer: the field can move under it after a
+// scroll or resize, so the logical aim point is recomputed for every input.
+let pointerClient = null;
+let pointerAim = false;
+
+// The scheme is a preference, not part of a run: it may change mid-flight.
+function updateControlScheme() {
+  pointerAim = controlScheme.value === 'pointer';
+  turnKeys.hidden = pointerAim;
+  turnPointer.hidden = !pointerAim;
+  controlNote.textContent = pointerAim
+    ? 'Курсор над полем задаёт курс, W — тяга. Корабль проходит сквозь края поля.'
+    : 'Также: A/D — поворот, W — тяга. Корабль проходит сквозь края поля.';
+  if (pointerAim) pointerClient = null;
+  // Changing the scheme during a flight must not leave keyboard focus in the menu.
+  if (mode === 'playing') canvas.focus();
+}
+
+function trackPointer(event) {
+  pointerClient = { x: event.clientX, y: event.clientY };
+}
+
+function pointerTarget() {
+  if (!pointerAim || !pointerClient) return undefined;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return undefined;
+  const x = (pointerClient.x - rect.left) * WORLD.width / rect.width;
+  const y = (pointerClient.y - rect.top) * WORLD.height / rect.height;
+  return x >= 0 && x <= WORLD.width && y >= 0 && y <= WORLD.height ? { x, y } : undefined;
+}
 
 function input() {
   const left = held.has('ArrowLeft') || held.has('KeyA');
@@ -62,7 +96,10 @@ function input() {
     return { left, right, up, down: held.has('ArrowDown') || held.has('KeyS') };
   }
   return {
-    left, right, thrust: up,
+    left: !pointerAim && left,
+    right: !pointerAim && right,
+    pointer: pointerTarget(),
+    thrust: up,
     fire: held.has('Space'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
@@ -283,6 +320,17 @@ switchButton.addEventListener('click', () => {
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
+controlScheme.addEventListener('change', updateControlScheme);
+window.addEventListener('pointermove', trackPointer);
+// Touch has no hover: a tap also tells the ship where to look.
+window.addEventListener('pointerdown', trackPointer);
+// Leaving the window can end the movement without a final pointermove.
+const releasePointer = () => { pointerClient = null; };
+document.addEventListener('pointerout', event => {
+  if (event.relatedTarget === null) releasePointer();
+});
+document.addEventListener('pointerleave', releasePointer, true);
+document.addEventListener('pointercancel', releasePointer);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
 const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
@@ -296,7 +344,7 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
-window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); held.clear(); });
+window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); held.clear(); pointerClient = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') togglePause(); });
 
 function frame(timestamp) {
@@ -313,6 +361,7 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();
+updateControlScheme();
 updateHud();
 requestAnimationFrame(frame);
 

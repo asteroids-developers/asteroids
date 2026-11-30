@@ -152,3 +152,17 @@ test('a complete tactical flight wins all 21 hits using only steering and firing
   assert.ok(fast > 100 && slow > 100, 'exercise both pacing states during the real flight');
   assert.deepEqual(createGame(state.settings), createGame(mission));
 });
+
+
+test('pointer aiming keeps the slow world clock and still shares the thrust heading', () => {
+  const initial = createGame(mission);
+  const pointer = { x: initial.ship.x + 100, y: initial.ship.y };
+  const aimed = stepGame(initial, { pointer, left: true }, 0.05);
+  close(aimed.ship.angle, 0);
+  close(aimed.elapsed, 0.004);
+  assert.equal(aimed.timeScale, 0.08);
+  const thrust = stepGame(initial, { pointer, thrust: true }, 0.05);
+  assert.equal(thrust.timeScale, 1);
+  assert.ok(thrust.ship.vx > 0);
+  close(thrust.ship.vy, 0);
+});
