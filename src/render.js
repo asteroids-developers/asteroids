@@ -1,4 +1,5 @@
 import { WORLD, RADII } from './game/core.js';
+import { drawTowField } from './tow-render.js';
 import { RALLY } from './game/rally.js';
 import { renderDesktop } from './render-desktop.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
@@ -151,6 +152,7 @@ export function createRenderer(canvas) {
       drawEscape(state);
       return;
     }
+    drawTowField(ctx, state);
     if (state.gravity) drawGravity(ctx, state.elapsed);
     if (state.rally) {
       for (const hazard of state.rally.hazards) {

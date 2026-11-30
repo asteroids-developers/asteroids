@@ -4,6 +4,7 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
+import { TOW, createTow, prepareTow, advanceTow } from './tow.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 import { createDesktop, prepareDesktop, resolveDesktopHits, advanceDesktop } from './desktop.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
@@ -21,7 +22,7 @@ export function validateSettings({
     throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
   }
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', 'desktop-chaos', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'desktop-chaos', 'space-tow', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -48,19 +49,21 @@ export function createGame({
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
     spawnCountdown: spawnIntervalSeconds,
-    settings, rng: seed >>> 0, nextId: 1, ship: newShip(),
+    settings, rng: seed >>> 0, nextId: 1, ship: newShip(mode),
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
   spawnWave(state);
+  if (mode === 'space-tow') state.tow = createTow(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
   if (mode === 'desktop-chaos') state.desktop = createDesktop();
   return state;
 }
 
-function newShip() {
+function newShip(mode) {
   return {
-    x: WORLD.width / 2, y: WORLD.height / 2, vx: 0, vy: 0,
+    x: mode === 'space-tow' ? TOW.dock.x : WORLD.width / 2,
+    y: mode === 'space-tow' ? TOW.dock.y : WORLD.height / 2, vx: 0, vy: 0,
     angle: -Math.PI / 2, cooldown: 0, invulnerable: 0,
   };
 }
@@ -96,12 +99,14 @@ function steer(state, input, dt, aimed) {
   if (!aimed) {
     ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * TURN_RATE * dt;
   }
+  const towing = state.tow?.tetherId != null;
+  const acceleration = towing ? 230 * 0.75 : 230;
   if (input.thrust) {
-    ship.vx += Math.cos(ship.angle) * 230 * dt;
-    ship.vy += Math.sin(ship.angle) * 230 * dt;
+    ship.vx += Math.cos(ship.angle) * acceleration * dt;
+    ship.vy += Math.sin(ship.angle) * acceleration * dt;
   }
   const speed = Math.hypot(ship.vx, ship.vy);
-  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : state.gravity ? GRAVITY.shipSpeedLimit : 340;
+  const limit = state.rally?.dashRemaining > 0 ? RALLY.dashSpeed : towing ? TOW.maxSpeed : state.gravity ? GRAVITY.shipSpeedLimit : 340;
   const scale = speed > limit ? limit / speed : 1;
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
@@ -181,11 +186,12 @@ function damageShip(state) {
     state.ship.invulnerable = 1;
     return;
   }
+  if (state.tow) { state.tow.tetherId = null; state.tow.message = 'Трос отпущен после удара'; }
   state.lives--;
   if (state.lives === 0) {
     state.status = 'gameover';
   } else {
-    state.ship = { ...newShip(), invulnerable: 2 };
+    state.ship = { ...newShip(state.settings.mode), invulnerable: 2 };
     if (state.rally) { state.rally.dashRemaining = 0; state.rally.powerRemaining = 0; }
   }
 }
@@ -201,9 +207,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     return state;
   }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
-  const timed = survival || Boolean(state.desktop);
+  const timed = survival || Boolean(state.desktop) || Boolean(state.tow);
   if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  if (state.tow) prepareTow(state, input);
   // Aim before the rally dash so a turn and Shift in one step share a heading.
   const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
@@ -247,6 +254,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     advanceDesktop(state, dt, damageShip);
     return state;
   }
+  if (state.tow) { advanceTow(state, dt); return state; }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;
