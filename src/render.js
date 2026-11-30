@@ -2,6 +2,7 @@ import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
 import { renderDesktop } from './render-desktop.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
+import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
 
 const PALETTES = {
   classic: {
@@ -15,6 +16,29 @@ const PALETTES = {
     ship: '#fff0fa', shipFill: '#ed2595',
   },
 };
+
+function drawSpaceField(ctx, palette, pink) {
+  ctx.fillStyle = palette.background;
+  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  ctx.strokeStyle = palette.grid;
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < WORLD.width; x += 80) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
+  }
+  for (let y = 0; y < WORLD.height; y += 80) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
+  }
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = i % 4 === 0 ? palette.star : palette.faintStar;
+    const x = (i * 137.3) % WORLD.width;
+    const y = (i * 97.7) % WORLD.height;
+    ctx.fillRect(x, y, 1.5, 1.5);
+    if (pink && i % 4 === 0) {
+      ctx.fillRect(x - 3, y, 7.5, 1.5);
+      ctx.fillRect(x, y - 3, 1.5, 7.5);
+    }
+  }
+}
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -84,26 +108,10 @@ export function createRenderer(canvas) {
   return function render(state, thrust = false, theme = 'classic') {
     if (state.desktop) return renderDesktop(ctx, state, thrust);
     const palette = PALETTES[theme] || PALETTES.classic;
-    ctx.fillStyle = palette.background;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    ctx.strokeStyle = palette.grid;
-    ctx.lineWidth = 0.5;
-    for (let x = 0; x < WORLD.width; x += 80) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
-    }
-    for (let y = 0; y < WORLD.height; y += 80) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
-    }
-    for (let i = 0; i < 65; i++) {
-      ctx.fillStyle = i % 4 === 0 ? palette.star : palette.faintStar;
-      const x = (i * 137.3) % WORLD.width;
-      const y = (i * 97.7) % WORLD.height;
-      ctx.fillRect(x, y, 1.5, 1.5);
-      if (theme === 'pink' && i % 4 === 0) {
-        ctx.fillRect(x - 3, y, 7.5, 1.5);
-        ctx.fillRect(x, y - 3, 1.5, 7.5);
-      }
-    }
+    const voxel = theme === 'voxel';
+    const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);
+    if (voxel) drawVoxelField(ctx);
+    else drawSpaceField(ctx, palette, theme === 'pink');
     if (state.settings.mode === ESCAPE_MODE) {
       drawEscape(state);
       return;
@@ -145,6 +153,10 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
       wrapped(rock, () => {
+        if (voxel) {
+          drawVoxelAsteroid(ctx, RADII[rock.size], rock.size === 3);
+          return;
+        }
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
         drawRock(RADII[rock.size], rock.id);
@@ -157,14 +169,21 @@ export function createRenderer(canvas) {
           ctx.lineTo(4, 3); ctx.lineTo(14, 0); ctx.lineTo(RADII[3], 0);
           ctx.stroke();
         }
-      }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      }, wraps);
     }
-    ctx.fillStyle = palette.shot;
+    ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {
-      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      wrapped(shot, () => {
+        if (voxel) ctx.fillRect(-3, -3, 6, 6);
+        else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      }, wraps);
     }
     if (state.ufo) {
       wrapped(state.ufo, () => {
+        if (voxel) {
+          drawVoxelSentinel(ctx, state.elapsed);
+          return;
+        }
         ctx.strokeStyle = '#ff7da9'; ctx.fillStyle = '#48233e'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(0, 3, 25, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.ellipse(0, -3, 12, 10, 0, Math.PI, 0); ctx.stroke();
@@ -174,7 +193,14 @@ export function createRenderer(canvas) {
     }
     ctx.fillStyle = '#ff628c';
     for (const shot of state.enemyBullets) {
-      ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
+      if (voxel) {
+        ctx.fillStyle = '#a44841';
+        ctx.fillRect(shot.x - 7, shot.y - 7, 14, 14);
+        ctx.fillStyle = '#ffba76';
+        ctx.fillRect(shot.x - 4, shot.y - 4, 8, 8);
+      } else {
+        ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
+      }
     }
     if (state.status === 'gameover') return;
     if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
@@ -188,12 +214,16 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = '#fff0ad88'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-80, -7); ctx.moveTo(-10, 7); ctx.lineTo(-80, 7); ctx.stroke();
       }
+      if (voxel) {
+        drawVoxelGlider(ctx, thrust, state.elapsed);
+        return;
+      }
       if (thrust) {
         ctx.strokeStyle = palette.flame;
         ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-23 - Math.sin(state.elapsed * 45) * 5, 0); ctx.lineTo(-10, 5); ctx.stroke();
       }
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
       drawShipHull();
-    }, !['survival', 'dream-rally'].includes(state.settings.mode));
+    }, wraps);
   };
 }
