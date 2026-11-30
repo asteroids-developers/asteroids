@@ -4,6 +4,7 @@ import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
+import { createHighScores } from './high-scores.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -13,8 +14,12 @@ const pauseButton = document.querySelector('#pause');
 const switchButton = document.querySelector('#switch-mode');
 const escapeCountdown = document.querySelector('#escape-countdown');
 const flightAriaLabel = canvas.getAttribute('aria-label');
+const oiiaTrack = document.querySelector('#oiia-track');
+oiiaTrack.volume = 0.35;
 const status = document.querySelector('[data-testid="game-status"]');
 const score = document.querySelector('[data-testid="score"]');
+const bestScore = document.querySelector('[data-testid="best-score"]');
+const highScores = createHighScores();
 const lives = document.querySelector('[data-testid="lives"]');
 const fieldValue = document.querySelector('[data-testid="field-value"]');
 const fieldLabel = document.querySelector('#field-label');
@@ -117,7 +122,7 @@ function showMissionResult(won) {
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
 }
 
-function finish() {
+function showResult() {
   mode = 'ended';
   held.clear();
   const won = state.status === 'won';
@@ -140,10 +145,28 @@ function finish() {
 function advance(controls = input(), dt = 1 / 60) {
   state = stepGame(state, controls, dt);
   updateHud();
-  if (state.status !== 'playing' && mode === 'playing') finish();
+  if (state.status !== 'playing' && mode === 'playing') {
+    if (!suspendedMission) bestScore.textContent = highScores.record(settings.id, state.score);
+    showResult();
+  }
 }
 
 function start() {
+  if (!document.body.classList.contains('flight-effects-active')) {
+    document.body.classList.add('flight-effects-active');
+    window.setTimeout(() => {
+      const cats = document.querySelector('.oiia-cats');
+      const mirroredCats = cats.cloneNode(true);
+      const invertedCats = cats.cloneNode(true);
+      mirroredCats.classList.add('oiia-cats-mirrored');
+      invertedCats.classList.add('oiia-cats-inverted');
+      cats.after(mirroredCats, invertedCats);
+      document.body.classList.add('flight-effects-surge');
+    }, 30_000);
+  }
+  if (oiiaTrack.paused) {
+    oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
+  }
   missionPicker.disabled = true;
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
   setPaused(false);
@@ -184,6 +207,7 @@ function updateMissionBriefing() {
     missionProgress.max = ESCAPE_SECONDS;
     return;
   }
+  bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
@@ -221,7 +245,7 @@ switchButton.addEventListener('click', () => {
     state = suspendedMission.state;
     suspendedMission = null;
     updateMissionBriefing();
-    if (previousMode === 'ended') finish();
+    if (previousMode === 'ended') showResult();
     else if (previousMode === 'ready') showReady();
     else setPaused(true);
   } else {

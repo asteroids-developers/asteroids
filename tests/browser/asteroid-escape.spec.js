@@ -90,11 +90,14 @@ test('a hit and a timed victory offer replay and return to the original result',
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
     state.asteroids = [];
+    state.score = 250;
     api.setState(state);
     api.advance();
   });
   await expect(button(page, 'Повторить миссию')).toBeVisible();
+  await expect(page.getByTestId('best-score')).toHaveText('250');
   await button(page, 'Сыграть наоборот').click();
+  await expect(page.getByTestId('best-score')).toBeHidden();
   await button(page, 'Начать').click();
   const initial = await stateOf(page);
   await page.clock.runFor(5000);
@@ -114,6 +117,8 @@ test('a hit and a timed victory offer replay and return to the original result',
   await expect(button(page, 'Ещё раз')).toBeVisible();
   await button(page, 'Вернуться к миссии').click();
   await expect(page.getByRole('heading', { name: 'Миссия выполнена' })).toBeVisible();
+  await expect(page.getByTestId('best-score')).toBeVisible();
+  await expect(page.getByTestId('best-score')).toHaveText('250');
   await expect(button(page, 'Повторить миссию')).toBeEnabled();
   await expect(page.getByLabel('Миссия', { exact: true })).toBeEnabled();
 });
