@@ -121,6 +121,29 @@ test('detour preserves upgrades and timers, leaving endless removes its HUD and 
   await expect(page.locator('html')).not.toHaveAttribute('data-endless');
 });
 
+test('boss projectiles cannot damage through an edge but can hit after the ship really wraps', async ({ page }) => {
+  await start(page); await page.getByRole('button', { name: 'В бой', exact: true }).click();
+  await summonBoss(page);
+  for (const [shipX, shipY, shipVx, shipVy, shotX, shotY, shotVx, shotVy, hp] of [
+    [22, 130, 0, 0, 969, 130, 187, 0, '3 / 3'],
+    [22, 130, 0, 0, 950, 130, 187, 0, '3 / 3'],
+    [2, 500, 0, 0, 957, 500, 0, 0, '3 / 3'],
+    [100, 2, 0, 0, 100, 637, 0, 0, '3 / 3'],
+    [2, 500, -300, 0, 957, 500, 0, 0, '2 / 3'],
+    [100, 2, 0, -300, 100, 637, 0, 0, '2 / 3'],
+    [2, 2, -230, -230, 957, 637, 0, 0, '2 / 3'],
+  ]) {
+    await page.evaluate(({ shipX, shipY, shipVx, shipVy, shotX, shotY, shotVx, shotVy }) => {
+      const api = window.__ASTEROIDS_TEST__, s = api.getState();
+      Object.assign(s.ship, { x: shipX, y: shipY, vx: shipVx, vy: shipVy, health: 3, invulnerable: 0 });
+      s.endless.boss.cooldown = 99;
+      s.endless.projectiles = [{ x: shotX, y: shotY, vx: shotVx, vy: shotVy, ttl: 3, radius: 6 }];
+      api.setState(s); api.advance();
+    }, { shipX, shipY, shipVx, shipVy, shotX, shotY, shotVx, shotVy });
+    await expect(page.locator('#endless-health')).toHaveText(hp);
+  }
+});
+
 test('tree and boss fit narrow screens and reduced motion, and keyboard can reach every purchase', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 }); await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page);

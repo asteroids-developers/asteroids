@@ -161,6 +161,54 @@ test('boss swept collisions do not tunnel or invent hits while the ship wraps', 
   assert.equal(stepGame(state, {}, 0.05).ship.health, 2);
 });
 
+test('boss projectiles cannot hit a stationary ship through the opposite arena edge', () => {
+  for (const [x, y, sx, sy, vx, vy] of [
+    [22, 130, 969, 130, 187, 0], // Reported fully offscreen projectile.
+    [22, 130, 950, 130, 187, 0], // Reviewer's visible control projectile.
+    [2, 500, 957, 500, 0, 0],
+    [958, 500, 3, 500, 0, 0],
+    [100, 2, 100, 637, 0, 0],
+    [100, 618, 100, -9, 0, -187],
+    [2, 2, 957, 637, 0, 0],
+  ]) {
+    const state = bossFight();
+    Object.assign(state.ship, { x, y, vx: 0, vy: 0 });
+    state.endless.boss.cooldown = 99;
+    state.endless.projectiles = [{ x: sx, y: sy, vx, vy, ttl: 3, radius: 6 }];
+    assert.equal(stepGame(state).ship.health, 3, `ship (${x}, ${y}), projectile (${sx}, ${sy})`);
+  }
+});
+
+test('boss collisions follow both visible parts of real wraps, including corners', () => {
+  for (const [x, y, vx, vy, sx, sy] of [
+    [2, 500, -300, 0, 957, 500],
+    [958, 500, 300, 0, 3, 500],
+    [100, 2, 0, -300, 100, 637],
+    [100, 638, 0, 300, 100, 3],
+    [2, 2, -230, -230, 957, 637],
+    [2, 500, -300, 0, 5, 500], // Contact before crossing still counts.
+  ]) {
+    const state = bossFight(); Object.assign(state.ship, { x, y, vx, vy });
+    state.endless.boss.cooldown = 99;
+    state.endless.projectiles = [{ x: sx, y: sy, vx: 0, vy: 0, ttl: 3, radius: 6 }];
+    assert.equal(stepGame(state).ship.health, 2, `real wrap from (${x}, ${y})`);
+  }
+});
+
+test('a boss shot that has left the arena or expired cannot hit later in the same step', () => {
+  const state = bossFight();
+  Object.assign(state.ship, { x: 958, y: 500, vx: 300, vy: 0 });
+  state.endless.boss.cooldown = 99;
+  // The shot disappears on the left before the ship transfers from the right.
+  state.endless.projectiles = [{ x: 5, y: 500, vx: -2000, vy: 0, ttl: 3, radius: 6 }];
+  const next = stepGame(state);
+  assert.ok(next.ship.x < 10); assert.equal(next.ship.health, 3);
+  assert.equal(next.endless.projectiles.length, 0);
+  Object.assign(state.ship, { x: 480, y: 500, vx: 0, vy: 0 });
+  state.endless.projectiles = [{ x: 430, y: 500, vx: 2000, vy: 0, ttl: 0.005, radius: 6 }];
+  assert.equal(stepGame(state, {}, 0.05).ship.health, 3);
+});
+
 test('multiple complete cycles stay endless, retain upgrades, scale boss HP and reset cleanly', () => {
   let state = learnSkill(create(), 'shield', 1);
   for (let cycle = 1; cycle <= 4; cycle++) {

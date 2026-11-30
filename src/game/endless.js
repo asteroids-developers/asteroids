@@ -83,6 +83,41 @@ function segmentDistance(a, b, point) {
   return Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y);
 }
 
+function bossShotHitsShip(shot, ship, shipDelta, dt) {
+  // A boss projectile leaves the arena permanently. Only its still-visible
+  // trajectory (and remaining lifetime) may cause damage.
+  let end = Math.min(1, shot.ttl / dt);
+  if (end <= 0) return false;
+  for (const [axis, extent] of [['x', WORLD.width], ['y', WORLD.height]]) {
+    if (shot[axis] < -shot.radius || shot[axis] > extent + shot.radius) return false;
+    const travel = shot[axis === 'x' ? 'vx' : 'vy'] * dt;
+    if (travel > 0) end = Math.min(end, (extent + shot.radius - shot[axis]) / travel);
+    if (travel < 0) end = Math.min(end, (-shot.radius - shot[axis]) / travel);
+  }
+  const cuts = [0, end];
+  for (const [axis, extent] of [['x', WORLD.width], ['y', WORLD.height]]) {
+    if (!shipDelta[axis]) continue;
+    for (const edge of [0, extent]) {
+      const t = (edge - ship[axis]) / shipDelta[axis];
+      if (t > 0 && t < end) cuts.push(t);
+    }
+  }
+  cuts.sort((a, b) => a - b);
+  for (let i = 1; i < cuts.length; i++) {
+    const a = cuts[i - 1], b = cuts[i], middle = (a + b) / 2;
+    // Choose the actual side occupied during this interval, rather than
+    // testing against copies of the ship outside the arena.
+    const offsetX = Math.floor((ship.x + shipDelta.x * middle) / WORLD.width) * WORLD.width;
+    const offsetY = Math.floor((ship.y + shipDelta.y * middle) / WORLD.height) * WORLD.height;
+    const relative = t => ({
+      x: shot.x + shot.vx * dt * t - ship.x - shipDelta.x * t + offsetX,
+      y: shot.y + shot.vy * dt * t - ship.y - shipDelta.y * t + offsetY,
+    });
+    if (segmentDistance(relative(a), relative(b), { x: 0, y: 0 }) <= shot.radius + 12) return true;
+  }
+  return false;
+}
+
 function fireBoss(state) {
   const e = state.endless, boss = e.boss;
   const speed = 175 + Math.min(220, state.wave * 12);
@@ -150,23 +185,19 @@ export function advanceEndless(state, dt, damageShip, previousShip) {
       boss.windup = 0.95;
     }
   }
-  // Enemy shots exit the arena. The ship's collision follows its shortest
-  // wrapped path, so crossing a seam cannot create an imaginary long sweep.
+  // Split actual ship transfers at the seams; enemy shots never wrap.
   const shipDelta = { x: state.ship.x - previousShip.x, y: state.ship.y - previousShip.y };
   shipDelta.x -= WORLD.width * Math.round(shipDelta.x / WORLD.width);
   shipDelta.y -= WORLD.height * Math.round(shipDelta.y / WORLD.height);
   let hit = toroidalDistance(state.ship, boss) < boss.radius + 12;
   for (const shot of e.projectiles) {
-    const start = { x: shot.x, y: shot.y };
+    const collided = bossShotHitsShip(shot, previousShip, shipDelta, dt);
     shot.x += shot.vx * dt; shot.y += shot.vy * dt; shot.ttl -= dt;
-    for (const dx of [-WORLD.width, 0, WORLD.width]) for (const dy of [-WORLD.height, 0, WORLD.height]) {
-      if (segmentDistance(start, { x: shot.x - shipDelta.x, y: shot.y - shipDelta.y },
-        { x: previousShip.x + dx, y: previousShip.y + dy }) <= shot.radius + 12) {
-        hit = true; shot.ttl = 0;
-      }
-    }
+    if (collided) { hit = true; shot.ttl = 0; }
   }
-  e.projectiles = e.projectiles.filter(shot => shot.ttl > 0 && shot.x > -20 && shot.x < WORLD.width + 20 && shot.y > -20 && shot.y < WORLD.height + 20);
+  e.projectiles = e.projectiles.filter(shot => shot.ttl > 0
+    && shot.x >= -shot.radius && shot.x <= WORLD.width + shot.radius
+    && shot.y >= -shot.radius && shot.y <= WORLD.height + shot.radius);
   for (const beam of e.beams) {
     const end = { x: beam.x + Math.cos(beam.angle) * 1400, y: beam.y + Math.sin(beam.angle) * 1400 };
     if (segmentDistance(beam, end, state.ship) < 22) hit = true;
