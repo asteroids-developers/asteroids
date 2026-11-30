@@ -3,6 +3,7 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
 
@@ -28,6 +29,9 @@ const objectiveProgress = document.querySelector('[data-testid="objective-progre
 const missionProgress = document.querySelector('#mission-progress');
 const rallyHud = document.querySelector('#rally-hud');
 const rallyStage = document.querySelector('#rally-stage');
+const gravityHud = document.querySelector('#gravity-hud');
+const gravityStatus = document.querySelector('#gravity-status');
+const gravityAbsorbed = document.querySelector('#gravity-absorbed');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
@@ -122,6 +126,17 @@ function updateHud() {
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
+  gravityHud.hidden = !state.gravity;
+  if (state.gravity) {
+    const phase = gravityPhase(state.elapsed);
+    const remaining = Math.ceil(GRAVITY.period - state.elapsed % GRAVITY.period);
+    gravityHud.dataset.phase = phase;
+    const gravityMessage = phase === 'surge' ? 'ВСПЛЕСК · ПРИТЯЖЕНИЕ ×1,8'
+      : phase === 'warning' ? 'ВНИМАНИЕ · ВСПЛЕСК ЧЕРЕЗ ' + remaining + ' с'
+      : 'ДО ВСПЛЕСКА · ' + remaining + ' с';
+    if (gravityStatus.textContent !== gravityMessage) gravityStatus.textContent = gravityMessage;
+    gravityAbsorbed.textContent = state.gravity.absorbed;
+  }
   if (state.phase) {
     const counts = [0, 1].map(layer => state.asteroids.filter(rock => rock.layer === layer).length);
     objective.textContent = 'Слой ' + (state.phase.layer === 0 ? 'I' : 'II') + ' · Очистите оба слоя';
@@ -152,7 +167,8 @@ function updateHud() {
     const timeLeft = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
     const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
     const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
-    objective.textContent = survivalGoal + state.settings.durationSeconds + ' секунд';
+    objective.textContent = state.gravity ? 'Выживите у чёрной дыры · ' + state.settings.durationSeconds + ' с'
+      : survivalGoal + state.settings.durationSeconds + ' секунд';
     objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
@@ -260,6 +276,7 @@ function updateMissionBriefing() {
     document.querySelector('#flight-label').textContent = 'ЗА АСТЕРОИД';
     document.querySelector('#dash-control').hidden = true;
     rallyHud.hidden = true;
+    gravityHud.hidden = true;
     objective.textContent = 'Уклоняйтесь от выстрелов';
     objectiveProgress.textContent = 'До первого попадания';
     missionProgress.hidden = false;
@@ -274,7 +291,9 @@ function updateMissionBriefing() {
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'phase-shift' ? 'Два слоя · E' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   canvas.setAttribute('aria-label', 'Игровое поле. Стрелки или WASD — движение, пробел — огонь.' + (settings.mode === 'phase-shift' ? ' E — сменить слой.' : ''));
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
-  overlayCopy.textContent = settings.description;
+  overlayCopy.textContent = settings.gravityEnabled
+    ? 'Выживите ' + settings.durationSeconds + ' с. Обходите ядро по касательной; кольцо предупредит об усилении притяжения.'
+    : settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }
 

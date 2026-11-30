@@ -316,3 +316,10 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+.gravity-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 20px; border-top: 1px solid #57466f; background: #211b30; color: #c7b7df; font: 10px/1.6 ui-monospace, monospace; }
+.gravity-hud strong { color: #dac0ff; }
+.gravity-hud b { color: #f2eaff; font-size: 13px; }
+.gravity-hud[data-phase="warning"], .gravity-hud[data-phase="surge"] { background: #32251b; border-color: #9a6935; }
+.gravity-hud[data-phase="warning"] strong, .gravity-hud[data-phase="surge"] strong { color: #ffd29a; }
+@media (max-width: 560px) { .gravity-hud { padding: 12px; gap: 8px; } .gravity-hud > strong { width: 100%; } }
