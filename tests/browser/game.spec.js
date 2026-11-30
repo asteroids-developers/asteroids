@@ -55,6 +55,39 @@ test('cursor scheme aims the ship at the pointer and ignores the turn keys', asy
   expect(Math.abs(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle))).toBeLessThan(0.01);
 });
 
+test('the pointer aim keeps up with the field after a scroll', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  const angle = () => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle);
+  await expect.poll(angle).toBeCloseTo(0, 1);
+  // The cursor stays put, but the field slides under it.
+  await page.mouse.wheel(0, 120);
+  await expect.poll(angle).toBeGreaterThan(0.15);
+});
+
+test('leaving the window releases the pointer aim', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  const angle = () => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle);
+  await expect.poll(angle).toBeCloseTo(0, 1);
+  // A moving ship would drift off a stale aim line; a released pointer keeps the heading.
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.ship.vy = 160;
+    api.setState(state);
+  });
+  await page.mouse.move(box.x + box.width * 0.8, -40);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(Math.abs(await angle())).toBeLessThan(0.01);
+});
+
 test('pause freezes the simulation and resumes through the button', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.keyboard.press('KeyP');

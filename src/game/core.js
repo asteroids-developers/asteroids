@@ -77,11 +77,11 @@ function aimAtPointer(ship, pointer) {
   return true;
 }
 
-function steer(state, input, dt) {
+function steer(state, input, dt, aimed) {
   const ship = state.ship;
   ship.invulnerable = Math.max(0, ship.invulnerable - dt);
   ship.cooldown = Math.max(0, ship.cooldown - dt);
-  if (!aimAtPointer(ship, input.pointer)) {
+  if (!aimed) {
     ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * TURN_RATE * dt;
   }
   if (input.thrust) {
@@ -165,8 +165,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  // Aim before the rally dash so a turn and Shift in one step share a heading.
+  const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
-  steer(state, input, dt);
+  steer(state, input, dt, aimed);
   for (const rock of state.asteroids) {
     if (survival) {
       rock.x += rock.vx * dt;
