@@ -276,7 +276,8 @@ pauseButton.addEventListener('click', togglePause);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
 const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
-  if (event.target.closest?.('button, select, input, textarea, a')) return;
+  const control = event.target.closest?.('button, select, input, textarea, a, [contenteditable]');
+  if (control && !(event.code === 'KeyP' && control.tagName === 'BUTTON')) return;
   if (event.code === 'KeyP' && !event.repeat) {
     event.preventDefault();
     togglePause();
