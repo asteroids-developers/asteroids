@@ -76,3 +76,28 @@ test('detour restores rescue mission selection and progress', async ({ page }) =
   await page.getByLabel('Миссия', { exact: true }).selectOption('first-flight');
   await expect(page.locator('#page-ship')).toHaveCount(0);
 });
+
+test('idle and unchanged rescue controls do not replace beacon text nodes', async ({ page }) => {
+  const replacements = () => page.evaluate(() => new Promise(resolve => {
+    let count = 0;
+    const observer = new MutationObserver(records => { count += records.length; });
+    for (const button of document.querySelectorAll('.rescue-beacon')) {
+      observer.observe(button, { childList: true });
+    }
+    let frames = 0;
+    function frame() {
+      if (++frames < 12) requestAnimationFrame(frame);
+      else { observer.disconnect(); resolve(count); }
+    }
+    requestAnimationFrame(frame);
+  }));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Начать полёт', exact: true })).toBeVisible();
+  expect(await replacements()).toBe(0);
+  await start(page);
+  expect(await replacements()).toBe(0);
+  await action(page, 'signal').click();
+  await expect(action(page, 'signal')).toHaveText('✓ Связь установлена');
+  await expect(action(page, 'power')).toBeEnabled();
+  expect(await replacements()).toBe(0);
+});
