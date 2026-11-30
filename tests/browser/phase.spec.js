@@ -86,3 +86,21 @@ test('holding E across pause ignores repeat until release and a new press', asyn
   await expect(page.getByTestId('objective')).toHaveText('Слой I · Очистите оба слоя');
   await page.keyboard.up('KeyE');
 });
+
+
+test('phase mission detour restores its layer and hides E in asteroid escape', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/?mission=phase-shift');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.down('KeyE'); await page.clock.runFor(100); await page.keyboard.up('KeyE');
+  const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(page.locator('#phase-control')).toBeHidden();
+  await expect(page.getByTestId('objective')).toHaveText('Уклоняйтесь от выстрелов');
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.locator('#phase-control')).toBeVisible();
+  await expect(page.getByTestId('objective')).toHaveText('Слой II · Очистите оба слоя');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
+});
