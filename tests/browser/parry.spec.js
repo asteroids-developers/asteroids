@@ -89,3 +89,21 @@ test('duel briefing and HUD fit a narrow viewport', async ({ page }) => {
   await expect(page.getByTestId('parry-count')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('asteroid escape detour preserves the duel window and restores its HUD', async ({ page }) => {
+  await openDuel(page);
+  await page.keyboard.down('Space');
+  await page.clock.runFor(50);
+  await page.keyboard.up('Space');
+  const flight = await read(page);
+  expect(flight.parry.remaining).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await expect(page.locator('#parry-hud')).toBeHidden();
+  await page.getByRole('button', { name: 'Начать', exact: true }).click();
+  await page.clock.runFor(1000);
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  expect(await read(page)).toEqual(flight);
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  await expect(page.getByTestId('parry-status')).toContainText('Отражатель активен');
+  await expect(page.locator('#fire-control')).toHaveText('Отражатель');
+});
