@@ -32,3 +32,34 @@ test('a finished flight permits choosing a different mission', async ({ page }) 
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect(page.getByTestId('lives')).toHaveText('3');
 });
+
+test('limited ammo is visible, runs out and resets on replay', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  const ammo = page.getByTestId('ammo');
+  await expect(ammo).toBeHidden();
+
+  await page.getByLabel('Миссия', { exact: true }).selectOption('last-magazine');
+  await expect(ammo).toBeVisible();
+  await expect(ammo).toHaveText('24');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.down('Space');
+  await page.clock.runFor(5000);
+  await expect(ammo).toHaveText('0');
+  await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
+
+  await page.clock.runFor(1300);
+  await page.keyboard.up('Space');
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().bullets)).toHaveLength(0);
+
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.elapsed = state.settings.durationSeconds - 0.01;
+    api.setState(state);
+    api.advance();
+  });
+  await expect(page.getByRole('heading', { name: 'Миссия выполнена' })).toBeVisible();
+  await page.getByRole('button', { name: 'Повторить миссию', exact: true }).click();
+  await expect(ammo).toHaveText('24');
+});

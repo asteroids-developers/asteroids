@@ -30,6 +30,19 @@ test('three collected hearts grant shields and spread fire, then start the storm
   assert.equal(stepGame(game, { fire: true }, 0.01).bullets.length, 1);
 });
 
+test('powered volleys fit the remaining ammo and keep their spread symmetric', () => {
+  for (const ammoLimit of [1, 2, 3, 4]) {
+    const game = createGame({ mode: 'dream-rally', ammoLimit });
+    game.asteroids = [];
+    game.rally.powerRemaining = 6;
+    const firing = stepGame(game, { fire: true }, 0.01);
+    const shotCount = Math.min(3, ammoLimit);
+    assert.equal(firing.bullets.length, shotCount);
+    assert.equal(firing.ammoRemaining, ammoLimit - shotCount);
+    assert.ok(Math.abs(firing.bullets.reduce((sum, shot) => sum + shot.vx, 0)) < 1e-9);
+  }
+});
+
 test('a shield absorbs a hit and repeated contacts cannot consume it again immediately', () => {
   const game = rally();
   game.rally.shields = 2;

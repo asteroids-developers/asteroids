@@ -1,0 +1,12 @@
+{
+  "id": "last-magazine",
+  "title": "Последний боезапас",
+  "description": "Продержитесь 35 секунд в астероидном потоке. На весь вылет — 24 выстрела. Когда боезапас иссякнет, уклоняйтесь от камней.",
+  "seed": 377,
+  "asteroidCount": 6,
+  "asteroidSpeed": 1.75,
+  "mode": "survival",
+  "durationSeconds": 35,
+  "spawnIntervalSeconds": 1.3,
+  "ammoLimit": 24
+}

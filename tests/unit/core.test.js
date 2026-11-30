@@ -4,8 +4,8 @@ import { createGame, stepGame, WORLD } from '../../src/game/core.js';
 
 const rock = (id, x, y, size = 1) => ({ id, x, y, vx: 0, vy: 0, size, angle: 0, spin: 0 });
 const bullet = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, ttl: 1 });
-function scene() {
-  const game = createGame({ seed: 42 });
+function scene(options) {
+  const game = createGame({ seed: 42, ...options });
   game.asteroids = [rock(100, 100, 100), rock(101, 800, 500)];
   game.nextId = 200;
   return game;
@@ -46,6 +46,40 @@ test('firing has a cooldown and expired bullets disappear', () => {
   assert.equal(game.bullets.length, 1);
   game.bullets[0].ttl = 0.001;
   assert.equal(stepGame(game, {}, 0.01).bullets.length, 0);
+});
+
+test('limited ammo is spent only on emitted shots and the last shot keeps moving', () => {
+  const initial = scene({ mode: 'survival', ammoLimit: 2 });
+  let game = stepGame(initial, { fire: true }, 0.01);
+  assert.equal(initial.ammoRemaining, 2);
+  assert.equal(game.ammoRemaining, 1);
+  for (let frame = 0; frame < 3; frame++) {
+    game = stepGame(game, { fire: true }, 0.05);
+    assert.equal(game.ammoRemaining, 1);
+    assert.equal(game.bullets.length, 1);
+  }
+  game = stepGame(game, { fire: true }, 0.05);
+  assert.equal(game.ammoRemaining, 0);
+  assert.equal(game.bullets.length, 2);
+  const lastShot = game.bullets.at(-1);
+  const nextId = game.nextId;
+  for (let frame = 0; frame < 4; frame++) game = stepGame(game, { fire: true, thrust: true }, 0.05);
+  assert.equal(game.status, 'playing');
+  assert.equal(game.ammoRemaining, 0);
+  assert.equal(game.nextId, nextId);
+  assert.equal(game.bullets.at(-1).id, lastShot.id);
+  assert.ok(game.bullets.at(-1).y < lastShot.y);
+  assert.ok(game.ship.y < initial.ship.y);
+});
+
+test('a new life keeps the remaining ammo and a new game refills it', () => {
+  const game = stepGame(scene({ mode: 'survival', ammoLimit: 2 }), { fire: true }, 0.01);
+  game.asteroids[0].x = game.ship.x;
+  game.asteroids[0].y = game.ship.y;
+  const respawned = stepGame(game, {}, 0.01);
+  assert.equal(respawned.lives, 2);
+  assert.equal(respawned.ammoRemaining, 1);
+  assert.equal(createGame(respawned.settings).ammoRemaining, 2);
 });
 
 test('a large asteroid splits into two medium ones and gives 20 points', () => {
@@ -130,5 +164,18 @@ test('long frame gaps are bounded', () => {
 test('game parameters reject non-finite and invalid values', () => {
   for (const options of [{ seed: NaN }, { asteroidCount: 0 }, { asteroidCount: 31 }, { asteroidSpeed: 0 }]) {
     assert.throws(() => createGame(options));
+  }
+});
+
+test('ammo limits must be positive safe integers when supplied', () => {
+  for (const ammoLimit of [null, '2', 0, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => createGame({ mode: 'survival', ammoLimit }), /positive safe integer/);
+  }
+  assert.equal(createGame({ mode: 'survival', ammoLimit: Number.MAX_SAFE_INTEGER }).ammoRemaining, Number.MAX_SAFE_INTEGER);
+});
+
+test('ammo limits require a mission that can end without firing', () => {
+  for (const mode of [undefined, 'waves', 'clear']) {
+    assert.throws(() => createGame({ mode, ammoLimit: 3 }), /ammoLimit requires survival or dream-rally/);
   }
 });

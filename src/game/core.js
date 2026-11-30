@@ -6,10 +6,11 @@ export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
+const SHOT_SPREADS = [[0], [-0.18, 0.18], [-0.18, 0, 0.18]];
 
 export function validateSettings({
   seed, asteroidCount, asteroidSpeed, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, ammoLimit,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
   if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
@@ -27,13 +28,22 @@ export function validateSettings({
   if (!Number.isFinite(asteroidSpeed) || asteroidSpeed <= 0) {
     throw new RangeError('asteroidSpeed must be finite and positive');
   }
+  if (ammoLimit !== undefined) {
+    if (!Number.isSafeInteger(ammoLimit) || ammoLimit < 1) {
+      throw new RangeError('ammoLimit must be a positive safe integer');
+    }
+    if (mode !== 'survival' && mode !== 'dream-rally') {
+      throw new TypeError('ammoLimit requires survival or dream-rally mode');
+    }
+  }
 }
 
 export function createGame({
   seed = 1, asteroidCount = 5, asteroidSpeed = 1, mode = 'waves',
-  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
+  durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false, ammoLimit,
 } = {}) {
   const settings = { seed, asteroidCount, asteroidSpeed, mode, durationSeconds, spawnIntervalSeconds, ufoEnabled };
+  if (ammoLimit !== undefined) settings.ammoLimit = ammoLimit;
   validateSettings(settings);
   const state = {
     status: 'playing', score: 0, lives: 3, wave: 1, elapsed: 0, destroyed: 0,
@@ -41,6 +51,7 @@ export function createGame({
     settings, rng: seed >>> 0, nextId: 1, ship: newShip(),
     asteroids: [], bullets: [], ufo: null, enemyBullets: [], ufoCountdown: 2, ufosDestroyed: 0,
   };
+  if (ammoLimit !== undefined) state.ammoRemaining = ammoLimit;
   spawnWave(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
@@ -79,21 +90,22 @@ function steer(state, input, dt) {
   ship.vx *= scale * Math.exp(-0.12 * dt);
   ship.vy *= scale * Math.exp(-0.12 * dt);
   move(ship, dt);
-  if (input.fire && ship.cooldown <= 0) {
-    const powered = state.rally?.powerRemaining > 0;
-    ship.cooldown = powered ? 0.13 : 0.18;
-    for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
-      const angle = ship.angle + spread;
-      state.bullets.push({
-        id: state.nextId++,
-        x: wrap(ship.x + Math.cos(angle) * 19, WORLD.width),
-        y: wrap(ship.y + Math.sin(angle) * 19, WORLD.height),
-        vx: Math.cos(angle) * 550 + ship.vx,
-        vy: Math.sin(angle) * 550 + ship.vy,
-        ttl: 1.25,
-      });
-    }
+  if (!input.fire || ship.cooldown > 0 || state.ammoRemaining === 0) return;
+  const powered = state.rally?.powerRemaining > 0;
+  const shotCount = Math.min(powered ? 3 : 1, state.ammoRemaining ?? Infinity);
+  ship.cooldown = powered ? 0.13 : 0.18;
+  for (const spread of SHOT_SPREADS[shotCount - 1]) {
+    const angle = ship.angle + spread;
+    state.bullets.push({
+      id: state.nextId++,
+      x: wrap(ship.x + Math.cos(angle) * 19, WORLD.width),
+      y: wrap(ship.y + Math.sin(angle) * 19, WORLD.height),
+      vx: Math.cos(angle) * 550 + ship.vx,
+      vy: Math.sin(angle) * 550 + ship.vy,
+      ttl: 1.25,
+    });
   }
+  if (state.ammoRemaining !== undefined) state.ammoRemaining -= shotCount;
 }
 
 function resolveHits(state) {

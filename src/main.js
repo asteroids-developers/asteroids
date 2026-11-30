@@ -14,6 +14,8 @@ const score = document.querySelector('[data-testid="score"]');
 const lives = document.querySelector('[data-testid="lives"]');
 const fieldValue = document.querySelector('[data-testid="field-value"]');
 const fieldLabel = document.querySelector('#field-label');
+const ammoStat = document.querySelector('#ammo-stat');
+const ammo = document.querySelector('[data-testid="ammo"]');
 const objective = document.querySelector('[data-testid="objective"]');
 const objectiveProgress = document.querySelector('[data-testid="objective-progress"]');
 const missionProgress = document.querySelector('#mission-progress');
@@ -57,6 +59,9 @@ function updateHud() {
   const legacy = state.settings.mode === 'waves';
   fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
+  ammoStat.hidden = state.ammoRemaining === undefined;
+  const ammoText = String(state.ammoRemaining ?? '');
+  if (ammo.value !== ammoText) ammo.value = ammoText;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
   if (state.rally) {

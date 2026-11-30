@@ -22,6 +22,7 @@ export function validateMission(value) {
     ufoEnabled: value.ufoEnabled ?? false,
     durationSeconds: value.durationSeconds ?? 60,
     spawnIntervalSeconds: value.spawnIntervalSeconds ?? 1.25,
+    ...(value.ammoLimit === undefined ? {} : { ammoLimit: value.ammoLimit }),
     theme,
   });
 }
