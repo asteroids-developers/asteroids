@@ -303,3 +303,17 @@ progress::-moz-progress-bar { background: var(--mint); }
 .rally-hud > strong { color: var(--mint); letter-spacing: .08em; }
 .rally-hud b { display: block; margin-top: 5px; color: #fff0fa; font-size: 12px; }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
+
+:root[data-theme="brainrot"] { color: #f2f0ff; background: #141329; --muted: #b8b1d3; --line: #443c69; --mint: #b8ff65; }
+[data-theme="brainrot"] body { background: radial-gradient(ellipse at 80% 0%, #392766 0%, transparent 58%), #141329; }
+[data-theme="brainrot"] .flight-panel { background: #1e1a36; }
+[data-theme="brainrot"] .arena { background: #141329; }
+[data-theme="brainrot"] .objective-strip { background: #2c2548; }
+[data-theme="brainrot"] .overlay { background: #141329a8; }
+[data-theme="brainrot"] .overlay p { color: #d7cfee; }
+[data-theme="brainrot"] .primary { color: #18260d; }
+[data-theme="brainrot"] .primary:hover { background: #d4ff9f; }
+[data-theme="brainrot"] .quiet, [data-theme="brainrot"] select { color: #f2f0ff; background: #33294e; }
+[data-theme="brainrot"] select, [data-theme="brainrot"] kbd { border-color: #6d5b94; }
+[data-theme="brainrot"] .score-guide { background: #2b2449; }
+[data-theme="brainrot"] .beacon, [data-theme="brainrot"] .status-dot { box-shadow: 0 0 12px #b8ff6550; }

@@ -5,6 +5,7 @@ import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } fr
 import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './asteroid-escape.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { createDoomsday, beginBlast, advanceBlast } from './doomsday.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 
@@ -13,7 +14,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'brainrot', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -45,6 +46,7 @@ export function createGame({
   };
   spawnWave(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
+  if (mode === 'brainrot') state.doomsday = createDoomsday();
   return state;
 }
 
@@ -56,7 +58,7 @@ function newShip() {
 }
 
 function distanceToRock(state, body, rock) {
-  return ['survival', 'dream-rally'].includes(state.settings.mode)
+  return ['survival', 'dream-rally', 'brainrot'].includes(state.settings.mode)
     ? Math.hypot(body.x - rock.x, body.y - rock.y)
     : toroidalDistance(body, rock);
 }
@@ -122,7 +124,8 @@ function resolveHits(state, wraps) {
       state.score += POINTS[rock.size];
       state.destroyed++;
       if (rock.size > 1) {
-        const alongSeam = rock.size === 3 && hitsSeam(rock, shot, wraps);
+        // Brainrot characters have no visible seam; retain their directed fragments.
+        const alongSeam = !state.doomsday && rock.size === 3 && hitsSeam(rock, shot, wraps);
         for (const sign of [-1, 1]) {
           const piece = makeAsteroid(state, rock.x, rock.y, rock.size - 1);
           if (alongSeam) {
@@ -168,11 +171,15 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (previous.status !== 'playing' || dt === 0) return previous;
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
+  if (state.doomsday?.phase === 'blast') {
+    advanceBlast(state, dt);
+    return state;
+  }
   if (state.settings.mode === ESCAPE_MODE) {
     advanceEscape(state, input, dt);
     return state;
   }
-  const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
+  const survival = ['survival', 'dream-rally', 'brainrot'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.rally) prepareRally(state, input, dt);
@@ -202,6 +209,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state, !survival);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.doomsday && state.elapsed >= state.settings.durationSeconds) {
+    beginBlast(state);
+    return state;
+  }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;
