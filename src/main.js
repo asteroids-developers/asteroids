@@ -167,7 +167,7 @@ function showResult() {
 
 function advance(controls = input(), dt = 1 / 60) {
   const pending = actions.take();
-  state = stepGame(state, { ...controls, actions: pending, fire: controls.fire || pending.includes('fire'), dash: controls.dash || pending.includes('dash') }, dt);
+  state = stepGame(state, { ...controls, actions: pending.filter(action => action !== 'fire' && action !== 'dash'), fire: controls.fire || pending.includes('fire'), dash: controls.dash || pending.includes('dash') }, dt);
   updateHud();
   if (state.status !== 'playing' && mode === 'playing') {
     if (!suspendedMission) bestScore.textContent = highScores.record(settings.id, state.score);

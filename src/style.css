@@ -262,8 +262,10 @@ progress::-moz-progress-bar { background: var(--mint); }
 @media (max-width: 560px) { .rally-hud { padding: 12px; gap: 12px; } .rally-hud > strong { width: 100%; } }
 
 /* This mission makes the existing page its playable map. */
-.rescue-radio { border: 2px dashed #ffce80; padding: 16px; background: #172334; border-radius: 16px 16px 16px 0; color: #f7e7c8; }
-#rescue-dock { height: 64px; width: 100%; }
+.rescue-radio { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 12px; border: 2px dashed #ffce80; padding: 16px; background: #172334; border-radius: 16px 16px 16px 0; color: #f7e7c8; }
+#rescue-dock { height: 64px; width: 64px; grid-row: 1 / 3; }
+.rescue-radio > strong, #rescue-speech { grid-column: 2; }
+.rescue-radio > p:not(#rescue-speech), .rescue-actions { grid-column: 1 / -1; }
 .rescue-radio strong { font-size: 19px; }
 .rescue-radio p { font-size: 13px; line-height: 1.6; }
 #rescue-speech { color: #fff; min-height: 64px; font-size: 16px; }

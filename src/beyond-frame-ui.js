@@ -15,7 +15,7 @@ export function createRescueUI({ canvas, send, restart, exit }) {
   radio.className = 'rescue-radio';
   radio.hidden = true;
   radio.innerHTML = '<div id="rescue-dock" aria-hidden="true"></div><strong>Корабль за рамкой</strong><p id="rescue-speech" role="status" aria-live="polite"></p><p>Три маяка на самой странице. Tab — переход, Enter или пробел — действие.</p><div class="rescue-actions"><button class="button quiet" id="rescue-restart">Начать заново</button><button class="button quiet" id="rescue-exit">Выйти из миссии</button></div>';
-  document.querySelector('.briefing').before(radio);
+  document.querySelector('.objective-strip').before(radio);
   radio.querySelector('#rescue-restart').addEventListener('click', restart);
   radio.querySelector('#rescue-exit').addEventListener('click', exit);
   const definitions = [
