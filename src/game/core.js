@@ -6,6 +6,7 @@ import { advanceEscape, createEscapeGame, ESCAPE_MODE, ESCAPE_SECONDS } from './
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
+import { tacticalTimeScale } from './tactical.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 const TURN_RATE = 3.6;
@@ -20,7 +21,7 @@ export function validateSettings({
     throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
   }
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'tactical-clear', 'survival', 'dream-rally', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -52,6 +53,7 @@ export function createGame({
   };
   spawnWave(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
+  if (mode === 'tactical-clear') state.timeScale = tacticalTimeScale();
   if (mode === 'dream-rally') state.rally = createRally(state);
   return state;
 }
@@ -87,12 +89,12 @@ function aimAtPointer(ship, pointer) {
   return true;
 }
 
-function steer(state, input, dt, aimed) {
+function steer(state, input, dt, aimed, turnDt = dt) {
   const ship = state.ship;
   ship.invulnerable = Math.max(0, ship.invulnerable - dt);
   ship.cooldown = Math.max(0, ship.cooldown - dt);
   if (!aimed) {
-    ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * TURN_RATE * dt;
+    ship.angle += (Number(Boolean(input.right)) - Number(Boolean(input.left))) * TURN_RATE * turnDt;
   }
   if (input.thrust) {
     ship.vx += Math.cos(ship.angle) * 230 * dt;
@@ -197,13 +199,18 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
     advanceEscape(state, input, dt);
     return state;
   }
+  const turnDt = dt;
+  if (state.settings.mode === 'tactical-clear') {
+    state.timeScale = tacticalTimeScale(input);
+    dt *= state.timeScale;
+  }
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
   if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   // Aim before the rally dash so a turn and Shift in one step share a heading.
   const aimed = aimAtPointer(state.ship, input.pointer);
   if (state.rally) prepareRally(state, input, dt);
-  const coreHit = steer(state, input, dt, aimed);
+  const coreHit = steer(state, input, dt, aimed, state.settings.mode === 'tactical-clear' ? turnDt : dt);
   const absorbed = new Set();
   for (const rock of state.asteroids) {
     if (survival) {
@@ -259,7 +266,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
       }
     }
   } else if (state.asteroids.length === 0) {
-    if (state.settings.mode === 'clear') state.status = 'won';
+    if (['clear', 'tactical-clear'].includes(state.settings.mode)) state.status = 'won';
     else { state.wave++; spawnWave(state); }
   }
   return state;
