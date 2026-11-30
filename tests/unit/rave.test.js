@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, stepGame, WORLD } from '../../src/game/core.js';
-import { RAVE } from '../../src/game/rave.js';
+import { RAVE, prepareRave } from '../../src/game/rave.js';
 
 const preset = JSON.parse(readFileSync(new URL('../../src/missions/presets/orbit-rave.json', import.meta.url)));
 const game = () => createGame(preset);
@@ -20,7 +20,7 @@ test('a separate press in the beat window grants a triple shot, protection and s
   assert.equal(initial.bullets.length, 0);
 });
 
-test('early and late beat boundaries are accepted; offbeat resets combo without taking charge', () => {
+test('early and late beat boundaries are accepted; an offbeat press resets combo and spends two charges', () => {
   for (const time of [0.5 - RAVE.windowSeconds, 0.5 + RAVE.windowSeconds]) {
     const state = game();
     state.elapsed = time - 0.01;
@@ -32,9 +32,9 @@ test('early and late beat boundaries are accepted; offbeat resets combo without 
   state.rave.sync = 3;
   state.rave.combo = 3;
   const next = stepGame(state, { fire: true }, 0.01);
-  assert.equal(next.rave.sync, 3);
+  assert.equal(next.rave.sync, 1);
   assert.equal(next.rave.combo, 0);
-  assert.equal(next.rave.feedback, 'Мимо бита');
+  assert.equal(next.rave.feedback, 'Мимо бита: −2');
   assert.equal(next.bullets.length, 1);
 });
 
@@ -49,6 +49,45 @@ test('holding or spamming Space cannot score twice in one beat', () => {
   repeated = stepGame(repeated, {}, 0.01);
   repeated = stepGame(repeated, { fire: true }, 0.01);
   assert.equal(repeated.rave.sync, 1);
+});
+
+test('the reported eight-frame spam without movement cannot charge or win the mission', () => {
+  let state = game(), maxCharge = 0;
+  for (let frame = 0; frame <= 2880 && state.status === 'playing'; frame++) {
+    state = stepGame(state, { fire: frame % 8 === 0 }, 1 / 60);
+    maxCharge = Math.max(maxCharge, state.rave.sync);
+  }
+  assert.equal(maxCharge, 1);
+  assert.equal(state.status, 'gameover');
+});
+
+test('offbeat tapping rates cannot accumulate victory charge even without any hazards', () => {
+  // Isolate the scoring clock so a collision cannot hide an alternative spam exploit.
+  // 30 and 60 frames match real beats and are intentionally valid.
+  for (let period = 2; period <= 75; period++) {
+    const state = game();
+    let maxCharge = 0;
+    for (let frame = 0; frame < 2880; frame++) {
+      state.elapsed = (frame + 1) / 60;
+      prepareRave(state, { fire: frame % period === 0 }, 1 / 60);
+      maxCharge = Math.max(maxCharge, state.rave.sync);
+    }
+    if (period === 30 || period === 60) assert.ok(maxCharge >= RAVE.syncRequired);
+    else assert.ok(maxCharge < RAVE.syncRequired, 'spam every ' + period + ' frames reached ' + maxCharge);
+    assert.ok(state.rave.sync >= 0);
+  }
+});
+
+test('human-sized timing variation inside the beat window still earns full charge', () => {
+  const state = game();
+  const offsets = [0, -4, 3, -2, 2, 4, -1];
+  const presses = new Set(Array.from({ length: 96 }, (_, beat) => Math.max(0, beat * 30 + offsets[beat % offsets.length])));
+  for (let frame = 0; frame < 2880; frame++) {
+    state.elapsed = (frame + 1) / 60;
+    prepareRave(state, { fire: presses.has(frame) }, 1 / 60);
+  }
+  assert.equal(state.rave.sync, 96);
+  assert.equal(state.rave.bestCombo, 96);
 });
 
 test('thrust in the beat gives a movement boost, while thrust never earns shot charge', () => {

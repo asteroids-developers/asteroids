@@ -14,6 +14,7 @@ test('rave briefing, real keyboard rhythm and sound control work together', asyn
   expect((await page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState())).contextState).toBe('uninitialized');
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('running');
+  expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
   await page.evaluate(() => {
     const api = window.__ASTEROIDS_TEST__;
     const state = api.getState();
@@ -28,6 +29,7 @@ test('rave briefing, real keyboard rhythm and sound control work together', asyn
   await page.getByRole('button', { name: 'Звук включён' }).click();
   await expect(page.getByRole('button', { name: 'Звук выключен' })).toHaveAttribute('aria-pressed', 'true');
   expect((await page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState())).muted).toBe(true);
+  expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
   await expect(page.locator('#game')).toBeFocused();
 });
 
@@ -36,6 +38,7 @@ test('pause freezes beat, hazards and audio; resume and restart reset the missio
   await page.keyboard.press('KeyP');
   await expect(page.getByTestId('game-status')).toHaveText('Пауза');
   await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState().contextState)).toBe('suspended');
+  expect(await page.locator('#oiia-track').evaluate(track => track.paused)).toBe(true);
   const before = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(before);
@@ -68,6 +71,9 @@ test('a charged final drop wins and returning to a classic mission removes rave 
   await page.getByRole('combobox', { name: 'Миссия' }).selectOption('first-flight');
   await expect(page.locator('#rave-hud')).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect.poll(() => page.locator('#oiia-track').evaluate(track => track.paused)).toBe(false);
+  expect((await page.evaluate(() => window.__ASTEROIDS_TEST__.getAudioState())).contextState).toBe('suspended');
 });
 
 test('rave remains playable without Web Audio and fits a narrow screen', async ({ page }) => {

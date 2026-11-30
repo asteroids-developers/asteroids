@@ -5,6 +5,8 @@ import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
 import { RAVE } from './game/rave.js';
 import { createRaveUi } from './rave-ui.js';
+import { createHighScores } from './high-scores.js';
+import { createMissionAudio } from './mission-audio.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -12,8 +14,13 @@ const raveUi = createRaveUi(canvas);
 const overlay = document.querySelector('#overlay');
 const startButton = document.querySelector('#start');
 const pauseButton = document.querySelector('#pause');
+const oiiaTrack = document.querySelector('#oiia-track');
+oiiaTrack.volume = 0.35;
+const missionAudio = createMissionAudio(oiiaTrack, raveUi);
 const status = document.querySelector('[data-testid="game-status"]');
 const score = document.querySelector('[data-testid="score"]');
+const bestScore = document.querySelector('[data-testid="best-score"]');
+const highScores = createHighScores();
 const lives = document.querySelector('[data-testid="lives"]');
 const fieldValue = document.querySelector('[data-testid="field-value"]');
 const fieldLabel = document.querySelector('#field-label');
@@ -64,8 +71,8 @@ function updateHud() {
   rallyHud.hidden = !state.rally;
   raveUi.update(state);
   if (state.rave) {
-    objective.textContent = 'Наберите 16 попаданий в ритм и доживите до дропа';
-    objectiveProgress.textContent = state.rave.sync + ' / ' + RAVE.syncRequired + ' в ритм · ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
+    objective.textContent = 'Наберите 16 зарядов ритма и доживите до дропа';
+    objectiveProgress.textContent = state.rave.sync + ' / ' + RAVE.syncRequired + ' заряда · ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с';
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
   } else if (state.rally) {
@@ -100,7 +107,8 @@ function updateHud() {
 }
 
 function finish() {
-  raveUi.setPlaying(false);
+  missionAudio.setPlaying(Boolean(state.rave), false);
+  bestScore.textContent = highScores.record(settings.id, state.score);
   missionPicker.disabled = false;
   mode = 'ended';
   held.clear();
@@ -116,8 +124,8 @@ function finish() {
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
   if (state.rave) {
     overlayTitle.textContent = won ? 'Вы зажгли эту орбиту' : 'Ритм ещё можно поймать';
-    overlayCopy.textContent = (won ? 'Финальный дроп пережит. ' : state.rave.reason === 'no-sync' ? 'До финала долетели, но нужно 16 точных ударов. Отпускайте пробел между битами. ' : 'Басовые кольца и астероиды оказались быстрее. Точный удар даёт короткий щит. ')
-      + 'В ритм: ' + state.rave.sync + '. Лучшее комбо: ' + state.rave.bestCombo + '. Очки: ' + state.score + '.';
+    overlayCopy.textContent = (won ? 'Финальный дроп пережит. ' : state.rave.reason === 'no-sync' ? 'До финала долетели, но нужно 16 зарядов. Точный удар: +1, промах: −2. ' : 'Басовые кольца и астероиды оказались быстрее. Точный удар даёт короткий щит. ')
+      + 'Заряд: ' + state.rave.sync + '. Лучшее комбо: ' + state.rave.bestCombo + '. Очки: ' + state.score + '.';
   }
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
   pauseButton.disabled = true;
@@ -132,6 +140,18 @@ function advance(controls = input(), dt = 1 / 60) {
 }
 
 function start() {
+  if (!document.body.classList.contains('flight-effects-active')) {
+    document.body.classList.add('flight-effects-active');
+    window.setTimeout(() => {
+      const cats = document.querySelector('.oiia-cats');
+      const mirroredCats = cats.cloneNode(true);
+      const invertedCats = cats.cloneNode(true);
+      mirroredCats.classList.add('oiia-cats-mirrored');
+      invertedCats.classList.add('oiia-cats-inverted');
+      cats.after(mirroredCats, invertedCats);
+      document.body.classList.add('flight-effects-surge');
+    }, 30_000);
+  }
   missionPicker.disabled = true;
   state = createGame(settings);
   mode = 'playing';
@@ -141,8 +161,7 @@ function start() {
   pauseButton.disabled = false;
   pauseButton.textContent = 'Пауза';
   status.textContent = 'Полёт идёт';
-  if (state.rave) raveUi.start();
-  else raveUi.setPlaying(false);
+  missionAudio.start(Boolean(state.rave));
   updateHud();
   canvas.focus();
 }
@@ -154,11 +173,12 @@ function togglePause() {
   accumulator = 0;
   pauseButton.textContent = mode === 'paused' ? 'Продолжить' : 'Пауза';
   status.textContent = mode === 'paused' ? 'Пауза' : 'Полёт идёт';
-  if (state.rave) raveUi.setPlaying(mode === 'playing');
+  missionAudio.setPlaying(Boolean(state.rave), mode === 'playing');
   if (mode === 'playing') canvas.focus();
 }
 
 function updateMissionBriefing() {
+  bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
@@ -170,8 +190,8 @@ function updateMissionBriefing() {
 }
 
 missionPicker.addEventListener('change', () => {
-  raveUi.setPlaying(false);
   settings = missions.find(mission => mission.id === missionPicker.value);
+  missionAudio.select(settings.mode === 'orbit-rave');
   state = createGame(settings);
   mode = 'ready';
   held.clear();

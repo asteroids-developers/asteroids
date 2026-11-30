@@ -10,7 +10,7 @@ export function createRaveUi(canvas) {
   hud.hidden = true;
   hud.setAttribute('aria-label', 'Ритм и заряд');
   hud.innerHTML = '<div class="rave-beat"><span id="rave-beat-light" aria-hidden="true">♪</span><div><strong>120 BPM</strong><small>Пробел в бит</small></div></div>'
-    + '<div class="rave-charge"><span>Синхронизация <b id="rave-sync">0 / 16</b></span><div class="rave-charge-track"><i id="rave-charge-fill"></i></div></div>'
+    + '<div class="rave-charge"><span>Заряд · промах −2 <b id="rave-sync">0 / 16</b></span><div class="rave-charge-track"><i id="rave-charge-fill"></i></div></div>'
     + '<div class="rave-combo"><span>Комбо</span><strong id="rave-combo">×0</strong><small id="rave-shields">Щит: 0</small></div>'
     + '<button id="rave-sound" class="button quiet" aria-pressed="false">Звук включён</button>';
   document.querySelector('.flight-footer').before(hud);

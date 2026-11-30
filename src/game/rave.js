@@ -1,7 +1,7 @@
 import { WORLD } from './world.js';
 
 export const RAVE = Object.freeze({
-  bpm: 120, beatSeconds: 0.5, windowSeconds: 0.13, syncRequired: 16,
+  bpm: 120, beatSeconds: 0.5, windowSeconds: 0.13, syncRequired: 16, missPenalty: 2,
   warningSeconds: 1, ringSpeed: 220, ringWidth: 18,
 });
 
@@ -43,7 +43,8 @@ export function prepareRave(state, input, dt) {
     }
   } else if (fire) {
     rave.combo = 0;
-    rave.feedback = 'Мимо бита';
+    rave.sync = Math.max(0, rave.sync - RAVE.missPenalty);
+    rave.feedback = 'Мимо бита: −' + RAVE.missPenalty;
     rave.feedbackRemaining = 0.4;
   }
   return { ...input, fire };
