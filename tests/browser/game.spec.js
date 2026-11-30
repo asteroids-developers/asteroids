@@ -50,11 +50,13 @@ for (const key of ['KeyP', 'Space', 'Enter']) {
     await pause.focus();
     await page.keyboard.press(key);
     await expect(page.getByTestId('game-status')).toHaveText('Пауза');
-    await expect(pause).toBeFocused();
+    await expect(page.locator('#game')).toBeFocused();
     const elapsed = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().elapsed)).toBe(elapsed);
 
+    // The escape-mode adapter returns focus to the field on either transition.
+    await pause.focus();
     await page.keyboard.press(key);
     await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
     await expect(page.locator('#game')).toBeFocused();
