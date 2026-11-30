@@ -152,6 +152,9 @@ function updateMissionBriefing() {
 
 missionPicker.addEventListener('change', () => {
   settings = missions.find(mission => mission.id === missionPicker.value);
+  const url = new URL(window.location.href);
+  url.searchParams.set('mission', settings.id);
+  window.history.replaceState(window.history.state, '', url);
   state = createGame(settings);
   mode = 'ready';
   held.clear();
