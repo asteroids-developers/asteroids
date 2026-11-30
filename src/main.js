@@ -73,6 +73,10 @@ function input() {
   };
 }
 
+function enemyAttack() {
+  return settings.theme === 'voxel' ? 'атаку Стража' : 'атаку НЛО';
+}
+
 function updateHud() {
   rescueUI.update(state, mode);
   if (state.rescue) {
@@ -92,7 +96,8 @@ function updateHud() {
   score.textContent = state.score;
   lives.textContent = state.lives;
   const legacy = state.settings.mode === 'waves';
-  fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
+  const voxel = settings.theme === 'voxel';
+  fieldLabel.textContent = legacy ? 'ВОЛНА' : voxel ? 'КУБЫ' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
@@ -117,8 +122,11 @@ function updateHud() {
     missionProgress.max = total;
     missionProgress.value = state.destroyed;
   } else if (state.settings.mode === 'survival') {
-    objective.textContent = (state.settings.ufoEnabled ? 'Переживите атаку НЛО · ' : 'Продержитесь ') + state.settings.durationSeconds + ' секунд';
-    objectiveProgress.textContent = 'Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с' + (state.settings.ufoEnabled ? ' · НЛО сбито: ' + state.ufosDestroyed : '');
+    const timeLeft = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
+    const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
+    const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
+    objective.textContent = survivalGoal + state.settings.durationSeconds + ' секунд';
+    objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
   } else {
@@ -136,7 +144,7 @@ function showMissionResult(won) {
     startButton.textContent = 'Повторить миссию';
     return;
   }
-  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
+  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
   overlayCopy.textContent = state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
@@ -175,9 +183,9 @@ function advance(controls = input(), dt = 1 / 60) {
   }
 }
 
-function start() {
-  actions.clear();
-  if (!state.rescue && !document.body.classList.contains('flight-effects-active')) {
+function startOiiaEffects() {
+  if (!suspendedMission && (settings.theme === 'voxel' || settings.mode === 'beyond-frame')) return;
+  if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
       const cats = document.querySelector('.oiia-cats');
@@ -192,6 +200,11 @@ function start() {
   if (!state.rescue && oiiaTrack.paused) {
     oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
   }
+}
+
+function start() {
+  actions.clear();
+  startOiiaEffects();
   missionPicker.disabled = settings.mode !== 'beyond-frame';
   state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
   setPaused(false);
@@ -235,6 +248,7 @@ function updateMissionBriefing() {
   }
   bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
+  if (settings.theme === 'voxel' || settings.mode === 'beyond-frame') oiiaTrack.pause();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'beyond-frame' ? 'Три маяка · вся страница' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
