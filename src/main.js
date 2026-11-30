@@ -122,6 +122,14 @@ function advance(controls = input(), dt = 1 / 60) {
   if (state.status !== 'playing' && mode === 'playing') finish();
 }
 
+function playOiiaTrack() {
+  if (!oiiaTrack.paused) return;
+  oiiaTrack.play().catch(error => {
+    if (error.name === 'AbortError') return;
+    console.warn('Не удалось запустить трек OIIA.', error);
+  });
+}
+
 function start() {
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
@@ -135,9 +143,7 @@ function start() {
       document.body.classList.add('flight-effects-surge');
     }, 30_000);
   }
-  if (oiiaTrack.paused) {
-    oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
-  }
+  playOiiaTrack();
   missionPicker.disabled = true;
   state = createGame(settings);
   mode = 'playing';
@@ -158,7 +164,12 @@ function togglePause() {
   accumulator = 0;
   pauseButton.textContent = mode === 'paused' ? 'Продолжить' : 'Пауза';
   status.textContent = mode === 'paused' ? 'Пауза' : 'Полёт идёт';
-  if (mode === 'playing') canvas.focus();
+  if (mode === 'playing') {
+    playOiiaTrack();
+    canvas.focus();
+  } else {
+    oiiaTrack.pause();
+  }
 }
 
 function updateMissionBriefing() {

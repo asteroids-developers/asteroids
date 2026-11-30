@@ -43,6 +43,24 @@ test('pause freezes the simulation and resumes through the button', async ({ pag
   await expect(page.getByTestId('game-status')).toHaveText('Полёт идёт');
 });
 
+test('pause stops the soundtrack and resume plays it from the same position', async ({ page }) => {
+  const soundtrack = page.locator('#oiia-track');
+  const position = () => soundtrack.evaluate(track => track.currentTime);
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await expect.poll(position).toBeGreaterThan(0);
+  await soundtrack.evaluate(track => { track.currentTime = 10; });
+  await expect.poll(position).toBeGreaterThan(10);
+
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  await expect(soundtrack).toHaveJSProperty('paused', true);
+  const pausedAt = await position();
+
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect(soundtrack).toHaveJSProperty('paused', false);
+  expect(await position()).toBeGreaterThanOrEqual(pausedAt);
+  await expect.poll(position).toBeGreaterThan(pausedAt);
+});
+
 test('a reproducible hit updates score in the DOM', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.evaluate(() => {
