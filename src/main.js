@@ -3,6 +3,9 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { createDesktopUi } from './desktop-ui.js';
+
+const desktopUi = createDesktopUi();
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -88,6 +91,7 @@ function updateHud() {
     objective.textContent = 'Продержитесь как можно дольше';
     objectiveProgress.textContent = 'Волна ' + state.wave;
   }
+  desktopUi.update(state);
 }
 
 function finish() {
@@ -107,6 +111,7 @@ function finish() {
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
   pauseButton.disabled = true;
   overlay.hidden = false;
+  desktopUi.finish(state);
   startButton.focus();
 }
 
@@ -146,6 +151,8 @@ function updateMissionBriefing() {
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
+  desktopUi.briefing(settings);
+  if (settings.mode === 'desktop-chaos') document.querySelector('#mission-difficulty').textContent = 'Окна + босс · ' + settings.durationSeconds + ' с';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }

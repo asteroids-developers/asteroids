@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { renderDesktop } from './render-desktop.js';
 
 const PALETTES = {
   classic: {
@@ -34,6 +35,7 @@ export function createRenderer(canvas) {
   }
 
   return function render(state, thrust = false, theme = 'classic') {
+    if (state.desktop) return renderDesktop(ctx, state, thrust);
     const palette = PALETTES[theme] || PALETTES.classic;
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);

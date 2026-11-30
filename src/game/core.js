@@ -4,6 +4,7 @@ import { makeAsteroid, spawnWave, spawnIncoming } from './spawn.js';
 import { createRally, prepareRally, advanceRally, rallySpawnInterval, RALLY } from './rally.js';
 export { WORLD, RADII, toroidalDistance } from './world.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
+import { createDesktop, prepareDesktop, resolveDesktopHits, advanceDesktop } from './desktop.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 
@@ -12,7 +13,7 @@ export function validateSettings({
   durationSeconds = 60, spawnIntervalSeconds = 1.25, ufoEnabled = false,
 }) {
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally'].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'desktop-chaos'].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -43,6 +44,7 @@ export function createGame({
   };
   spawnWave(state);
   if (mode === 'dream-rally') state.rally = createRally(state);
+  if (mode === 'desktop-chaos') state.desktop = createDesktop();
   return state;
 }
 
@@ -97,6 +99,7 @@ function steer(state, input, dt) {
 }
 
 function resolveHits(state) {
+  if (state.desktop) return resolveDesktopHits(state, damageShip);
   const destroyed = new Set();
   const spent = new Set();
   const fragments = [];
@@ -148,9 +151,11 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
   const survival = ['survival', 'dream-rally'].includes(state.settings.mode);
-  if (survival) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
-  state.elapsed = survival ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  const timed = survival || Boolean(state.desktop);
+  if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
+  state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
   if (state.rally) prepareRally(state, input, dt);
+  if (state.desktop) prepareDesktop(state, input, dt);
   steer(state, input, dt);
   for (const rock of state.asteroids) {
     if (survival) {
@@ -176,6 +181,10 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.desktop) {
+    advanceDesktop(state, dt, damageShip);
+    return state;
+  }
   if (state.rally) {
     advanceRally(state, dt, damageShip);
     if (state.status !== 'playing') return state;
