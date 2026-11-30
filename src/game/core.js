@@ -7,6 +7,7 @@ export { WORLD, RADII, toroidalDistance } from './world.js';
 import { TOW, createTow, prepareTow, advanceTow } from './tow.js';
 import { updateUfo, resolveUfoHits } from './ufo.js';
 import { GRAVITY, applyGravity, crossesGravityCore } from './gravity.js';
+import { ENDLESS_MODE, MAX_HP, createEndless, prepareEndless, advanceEndless, emitEffect } from './endless.js';
 const POINTS = { 1: 100, 2: 50, 3: 20 };
 const SHIP_RADIUS = 12;
 const TURN_RATE = 3.6;
@@ -21,7 +22,7 @@ export function validateSettings({
     throw new TypeError('Gravity requires survival mode without UFOs and a boolean flag');
   }
   if (typeof ufoEnabled !== 'boolean' || (ufoEnabled && mode !== 'survival')) throw new TypeError('UFO requires survival mode and a boolean flag');
-  if (!['waves', 'clear', 'survival', 'dream-rally', 'space-tow', ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
+  if (!['waves', 'clear', 'survival', 'dream-rally', 'space-tow', ENDLESS_MODE, ESCAPE_MODE].includes(mode)) throw new TypeError('unknown mission mode');
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 600) {
     throw new RangeError('durationSeconds must be between 1 and 600');
   }
@@ -55,6 +56,7 @@ export function createGame({
   if (mode === 'space-tow') state.tow = createTow(state);
   if (gravityEnabled) state.gravity = { absorbed: 0 };
   if (mode === 'dream-rally') state.rally = createRally(state);
+  if (mode === ENDLESS_MODE) { state.endless = createEndless(); state.ship.health = MAX_HP; }
   return state;
 }
 
@@ -115,14 +117,21 @@ function steer(state, input, dt, aimed) {
     ship.cooldown = powered ? 0.13 : 0.18;
     for (const spread of powered ? [-0.18, 0, 0.18] : [0]) {
       const angle = ship.angle + spread;
-      state.bullets.push({
+      const shot = {
         id: state.nextId++,
         x: wrap(ship.x + Math.cos(angle) * 19, WORLD.width),
         y: wrap(ship.y + Math.sin(angle) * 19, WORLD.height),
         vx: Math.cos(angle) * 550 + ship.vx,
         vy: Math.sin(angle) * 550 + ship.vy,
         ttl: 1.25,
-      });
+      };
+      if (state.endless) {
+        const rank = state.endless.skills.plasma;
+        shot.radius = 2.5 + rank * 3;
+        shot.damage = 1 + rank;
+        if (rank) emitEffect(state, 'muzzle', shot.x, shot.y, '#ffc57a', 0.2);
+      }
+      state.bullets.push(shot);
     }
   }
   return coreHit;
@@ -146,7 +155,7 @@ function resolveHits(state, wraps, coreHit) {
   for (const shot of state.bullets) {
     for (const rock of state.asteroids) {
       if (destroyed.has(rock.id)) continue;
-      if (distanceToRock(state, shot, rock) > RADII[rock.size] + 2) continue;
+      if (distanceToRock(state, shot, rock) > RADII[rock.size] + (shot.radius || 2)) continue;
       destroyed.add(rock.id);
       spent.add(shot.id);
       state.score += POINTS[rock.size];
@@ -178,6 +187,12 @@ function resolveHits(state, wraps, coreHit) {
 
 function damageShip(state) {
   if (state.status !== 'playing' || state.ship.invulnerable > 0) return;
+  if (state.endless) {
+    if (state.endless.shieldTime > 0) return;
+    state.ship.health--;
+    emitEffect(state, 'hit', state.ship.x, state.ship.y, '#ff708c');
+    if (state.ship.health > 0) { state.ship.invulnerable = 1.2; return; }
+  }
   if (state.rally?.shields > 0) {
     state.rally.shields--;
     state.ship.invulnerable = 1;
@@ -189,6 +204,7 @@ function damageShip(state) {
     state.status = 'gameover';
   } else {
     state.ship = { ...newShip(state.settings.mode), invulnerable: 2 };
+    if (state.endless) state.ship.health = MAX_HP;
     if (state.rally) { state.rally.dashRemaining = 0; state.rally.powerRemaining = 0; }
   }
 }
@@ -197,6 +213,7 @@ function damageShip(state) {
 export function stepGame(previous, input = {}, dt = 1 / 60) {
   if (!Number.isFinite(dt) || dt < 0) throw new RangeError('time step must be finite and non-negative');
   if (previous.status !== 'playing' || dt === 0) return previous;
+  if (previous.endless?.phase === 'upgrade') return previous;
   const state = structuredClone(previous);
   dt = Math.min(dt, 0.05);
   if (state.settings.mode === ESCAPE_MODE) {
@@ -207,6 +224,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   const timed = survival || Boolean(state.tow);
   if (timed) dt = Math.min(dt, Math.max(0, state.settings.durationSeconds - state.elapsed));
   state.elapsed = timed ? Math.min(state.settings.durationSeconds, state.elapsed + dt) : state.elapsed + dt;
+  if (state.endless) prepareEndless(state, input, dt);
   if (state.tow) prepareTow(state, input);
   // Aim before the rally dash so a turn and Shift in one step share a heading.
   const aimed = aimAtPointer(state.ship, input.pointer);
@@ -246,6 +264,7 @@ export function stepGame(previous, input = {}, dt = 1 / 60) {
   resolveHits(state, !survival, coreHit);
   // Collision loss takes precedence over completing an objective in the same step.
   if (state.status !== 'playing') return state;
+  if (state.endless) { advanceEndless(state, dt, damageShip, previous.ship); return state; }
   if (state.tow) { advanceTow(state, dt); return state; }
   if (state.rally) {
     advanceRally(state, dt, damageShip);

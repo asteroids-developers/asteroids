@@ -4,6 +4,7 @@ import { RALLY } from './game/rally.js';
 import { GRAVITY, gravityPhase } from './game/gravity.js';
 import { ESCAPE_MODE, ROCK_RADIUS, SHOT_RADIUS } from './game/asteroid-escape.js';
 import { drawVoxelField, drawVoxelAsteroid, drawVoxelGlider, drawVoxelSentinel } from './render-voxel.js';
+import { drawEndlessField, drawEndlessAura, drawPlasma } from './endless-render.js';
 
 function drawGravity(ctx, elapsed) {
   const phase = gravityPhase(elapsed);
@@ -77,6 +78,7 @@ function drawSpaceField(ctx, palette, pink) {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = WORLD.width * dpr;
   canvas.height = WORLD.height * dpr;
@@ -146,6 +148,8 @@ export function createRenderer(canvas) {
     const wraps = !['survival', 'dream-rally'].includes(state.settings.mode);
     if (voxel) drawVoxelField(ctx);
     else drawSpaceField(ctx, palette, theme === 'pink');
+    const reduced = reducedMotion.matches || Boolean(document.querySelector('#disable-oiia-effects')?.checked);
+    drawEndlessField(ctx, state, reduced);
     if (state.settings.mode === ESCAPE_MODE) {
       drawEscape(state);
       return;
@@ -210,6 +214,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = voxel ? '#d6f8a7' : palette.shot;
     for (const shot of state.bullets) {
       wrapped(shot, () => {
+        if (state.endless && shot.radius > 2.5) { drawPlasma(ctx, shot, state.elapsed, reduced); return; }
         if (voxel) ctx.fillRect(-3, -3, 6, 6);
         else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }
       }, wraps);
@@ -239,8 +244,10 @@ export function createRenderer(canvas) {
       }
     }
     if (state.status === 'gameover') return;
-    if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
+    if (!state.endless && state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
     wrapped(state.ship, () => {
+      drawEndlessAura(ctx, state, reduced);
+      if (state.endless && state.ship.invulnerable > 0) ctx.globalAlpha = 0.65;
       if (state.rally?.shields > 0 || state.rally?.dashRemaining > 0) {
         ctx.strokeStyle = state.rally.dashRemaining > 0 ? '#fff0ad' : '#ff8ecd';
         ctx.lineWidth = 2;

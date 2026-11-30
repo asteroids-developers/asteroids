@@ -87,8 +87,20 @@
         <div class="flight-footer">
           <span id="flight-label">СЕКТОР 01 / УЧЕБНЫЙ ВЫЛЕТ</span>
           <div class="flight-actions">
+            <button id="skill-tree-button" class="button quiet" hidden>Навыки · T</button>
             <button id="switch-mode" class="button quiet">Сыграть наоборот</button>
             <button id="pause" class="button quiet" disabled>Пауза</button>
+          </div>
+        </div>
+        <div id="endless-hud" class="endless-hud" hidden>
+          <div class="endless-stats">
+            <span class="endless-wave-label">ВОЛНА <b id="endless-wave">01</b></span>
+            <label class="endless-health" for="endless-health-bar">ЗДОРОВЬЕ <b id="endless-health">3 / 3</b><meter id="endless-health-bar" min="0" max="3" value="3"></meter></label>
+            <div class="endless-cooldowns"><span id="endless-regen"></span><span id="endless-shield"></span></div>
+          </div>
+          <div id="endless-boss" class="endless-boss" hidden>
+            <div><strong id="boss-attack">СТРАЖ ПУСТОТЫ</strong><span id="boss-health-value"></span></div>
+            <progress id="boss-health" aria-label="Здоровье босса" max="18" value="18"></progress>
           </div>
         </div>
       </section>
@@ -127,6 +139,12 @@
     </div>
     <footer class="page-footer"><span>ПОСТРОЕНО ДЛЯ ЭКСПЕРИМЕНТОВ.</span><a href="https://github.com/asteroids-developers/asteroids">Исходный код <span aria-hidden="true">↗</span></a></footer>
   </main>
+  <dialog id="skill-tree" class="skill-dialog" aria-labelledby="skill-title" aria-describedby="skill-description">
+    <header><div><p class="eyebrow">ЭВОЛЮЦИЯ КОРАБЛЯ</p><h2 id="skill-title">Дерево навыков</h2></div><div class="skill-points">ДОСТУПНО ОЧКОВ<b id="skill-points">3</b></div></header>
+    <p id="skill-description"></p>
+    <div class="skill-branches"></div>
+    <footer><p>Прогресс действует до конца забега. Неиспользованные очки сохраняются для следующих волн. Shift — активировать изученный щит.</p><button id="skill-continue" class="button primary">В бой</button></footer>
+  </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
