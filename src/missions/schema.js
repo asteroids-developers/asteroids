@@ -1,4 +1,5 @@
 import { validateSettings } from '../game/core.js';
+import { ESCAPE_MODE } from '../game/asteroid-escape.js';
 
 export function validateMission(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -12,9 +13,10 @@ export function validateMission(value) {
       throw new TypeError('mission ' + key + ' must be a non-empty string');
     }
   }
+  if (value.mode === ESCAPE_MODE) throw new TypeError('asteroid escape is a standalone mode, not a mission preset');
   validateSettings(value);
   const theme = value.theme === undefined ? 'classic' : value.theme;
-  if (!['classic', 'pink'].includes(theme)) throw new TypeError('unknown mission theme');
+  if (!['classic', 'pink', 'voxel'].includes(theme)) throw new TypeError('unknown mission theme');
   return Object.freeze({
     id: value.id, title: value.title.trim(), description: value.description.trim(),
     seed: value.seed, asteroidCount: value.asteroidCount, asteroidSpeed: value.asteroidSpeed,

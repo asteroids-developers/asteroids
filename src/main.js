@@ -3,6 +3,7 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { ESCAPE_MODE, ESCAPE_SECONDS } from './game/asteroid-escape.js';
 import { createHighScores } from './high-scores.js';
 
 const canvas = document.querySelector('#game');
@@ -10,6 +11,9 @@ const render = createRenderer(canvas);
 const overlay = document.querySelector('#overlay');
 const startButton = document.querySelector('#start');
 const pauseButton = document.querySelector('#pause');
+const switchButton = document.querySelector('#switch-mode');
+const escapeCountdown = document.querySelector('#escape-countdown');
+const flightAriaLabel = canvas.getAttribute('aria-label');
 const oiiaTrack = document.querySelector('#oiia-track');
 oiiaTrack.volume = 0.35;
 const status = document.querySelector('[data-testid="game-status"]');
@@ -42,25 +46,41 @@ let settings = missions.find(mission => mission.id === requestedMission)
 missionPicker.value = settings.id;
 let state = createGame(settings);
 let mode = 'ready';
+let suspendedMission = null;
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
 
 function input() {
+  const left = held.has('ArrowLeft') || held.has('KeyA');
+  const right = held.has('ArrowRight') || held.has('KeyD');
+  const up = held.has('ArrowUp') || held.has('KeyW');
+  if (suspendedMission) {
+    return { left, right, up, down: held.has('ArrowDown') || held.has('KeyS') };
+  }
   return {
-    left: held.has('ArrowLeft') || held.has('KeyA'),
-    right: held.has('ArrowRight') || held.has('KeyD'),
-    thrust: held.has('ArrowUp') || held.has('KeyW'),
+    left, right, thrust: up,
     fire: held.has('Space'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
   };
 }
 
+function enemyAttack() {
+  return settings.theme === 'voxel' ? 'атаку Стража' : 'атаку НЛО';
+}
+
 function updateHud() {
+  if (suspendedMission) {
+    const remaining = state.settings.durationSeconds - state.elapsed;
+    escapeCountdown.textContent = Math.ceil(remaining) + ' с';
+    missionProgress.value = remaining;
+    return;
+  }
   score.textContent = state.score;
   lives.textContent = state.lives;
   const legacy = state.settings.mode === 'waves';
-  fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
+  const voxel = settings.theme === 'voxel';
+  fieldLabel.textContent = legacy ? 'ВОЛНА' : voxel ? 'КУБЫ' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
@@ -85,8 +105,11 @@ function updateHud() {
     missionProgress.max = total;
     missionProgress.value = state.destroyed;
   } else if (state.settings.mode === 'survival') {
-    objective.textContent = (state.settings.ufoEnabled ? 'Переживите атаку НЛО · ' : 'Продержитесь ') + state.settings.durationSeconds + ' секунд';
-    objectiveProgress.textContent = 'Осталось ' + Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed)) + ' с' + (state.settings.ufoEnabled ? ' · НЛО сбито: ' + state.ufosDestroyed : '');
+    const timeLeft = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
+    const enemiesDestroyed = voxel ? 'Стражей сбито' : 'НЛО сбито';
+    const survivalGoal = state.settings.ufoEnabled ? `Переживите ${enemyAttack()} · ` : 'Продержитесь ';
+    objective.textContent = survivalGoal + state.settings.durationSeconds + ' секунд';
+    objectiveProgress.textContent = `Осталось ${timeLeft} с` + (state.settings.ufoEnabled ? ` · ${enemiesDestroyed}: ${state.ufosDestroyed}` : '');
     missionProgress.max = state.settings.durationSeconds;
     missionProgress.value = state.elapsed;
   } else {
@@ -95,23 +118,34 @@ function updateHud() {
   }
 }
 
-function finish() {
-  bestScore.textContent = highScores.record(settings.id, state.score);
-  missionPicker.disabled = false;
-  mode = 'ended';
-  held.clear();
-  const won = state.status === 'won';
+function showMissionResult(won) {
   status.textContent = won ? 'Миссия выполнена' : 'Полёт завершён';
   overlayTitle.textContent = state.rally ? (won ? 'Hi, Barbie! Ты дома.' : 'Вечеринка подождёт') : status.textContent;
-  overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
-  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? 'Вы пережили атаку НЛО.' : 'Вы выдержали весь поток.') : 'Сектор очищен.';
+  const result = state.settings.mode === 'survival' ? (state.settings.ufoEnabled ? `Вы пережили ${enemyAttack()}.` : 'Вы выдержали весь поток.') : 'Сектор очищен.';
   overlayCopy.textContent = state.rally
     ? (won ? 'Приглашения собраны, шторм пройден, Дримхаус спасён от скуки. '
       : state.rally.reason === 'timeout' ? 'Время вышло: портал закрылся. Собирайте сердца — они дают щит и перезаряжают рывок. '
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
+}
+
+function showResult() {
+  mode = 'ended';
+  held.clear();
+  const won = state.status === 'won';
+  overlayTag.textContent = won ? 'ЦЕЛЬ ДОСТИГНУТА' : 'РАЗБОР ВЫЛЕТА';
+  if (suspendedMission) {
+    status.textContent = won ? 'Победа' : 'Попадание';
+    overlayTitle.textContent = won ? 'Вы ушли от погони!' : 'Корабль попал в астероид';
+    overlayCopy.textContent = 'Вы продержались ' + state.elapsed.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' с.';
+    startButton.textContent = 'Ещё раз';
+  } else {
+    missionPicker.disabled = false;
+    showMissionResult(won);
+  }
   pauseButton.disabled = true;
+  pauseButton.textContent = 'Пауза';
   overlay.hidden = false;
   startButton.focus();
 }
@@ -119,10 +153,14 @@ function finish() {
 function advance(controls = input(), dt = 1 / 60) {
   state = stepGame(state, controls, dt);
   updateHud();
-  if (state.status !== 'playing' && mode === 'playing') finish();
+  if (state.status !== 'playing' && mode === 'playing') {
+    if (!suspendedMission) bestScore.textContent = highScores.record(settings.id, state.score);
+    showResult();
+  }
 }
 
-function start() {
+function startOiiaEffects() {
+  if (!suspendedMission && settings.theme === 'voxel') return;
   if (!document.body.classList.contains('flight-effects-active')) {
     document.body.classList.add('flight-effects-active');
     window.setTimeout(() => {
@@ -138,32 +176,53 @@ function start() {
   if (oiiaTrack.paused) {
     oiiaTrack.play().catch(error => console.warn('Не удалось запустить трек OIIA.', error));
   }
+}
+
+function start() {
+  startOiiaEffects();
   missionPicker.disabled = true;
-  state = createGame(settings);
-  mode = 'playing';
-  accumulator = 0;
+  state = createGame(suspendedMission ? { mode: ESCAPE_MODE } : settings);
+  setPaused(false);
+  updateHud();
+}
+
+function setPaused(paused) {
+  mode = paused ? 'paused' : 'playing';
   held.clear();
+  accumulator = 0;
+  previousTime = 0;
   overlay.hidden = true;
   pauseButton.disabled = false;
-  pauseButton.textContent = 'Пауза';
-  status.textContent = 'Полёт идёт';
-  updateHud();
-  canvas.focus();
+  pauseButton.textContent = paused ? 'Продолжить' : 'Пауза';
+  status.textContent = paused ? 'Пауза' : suspendedMission ? 'Погоня идёт' : 'Полёт идёт';
+  if (document.hasFocus()) canvas.focus({ preventScroll: true });
 }
 
 function togglePause() {
-  if (mode !== 'playing' && mode !== 'paused') return;
-  mode = mode === 'playing' ? 'paused' : 'playing';
-  held.clear();
-  accumulator = 0;
-  pauseButton.textContent = mode === 'paused' ? 'Продолжить' : 'Пауза';
-  status.textContent = mode === 'paused' ? 'Пауза' : 'Полёт идёт';
-  if (mode === 'playing') canvas.focus();
+  if (mode === 'playing' || mode === 'paused') setPaused(mode === 'playing');
 }
 
 function updateMissionBriefing() {
+  document.documentElement.toggleAttribute('data-escape', Boolean(suspendedMission));
+  switchButton.textContent = suspendedMission ? 'Вернуться к миссии' : 'Сыграть наоборот';
+  canvas.setAttribute('aria-label', suspendedMission ? 'Игровое поле. Вы — астероид. Стрелки или WASD — движение.' : flightAriaLabel);
+  if (suspendedMission) {
+    document.documentElement.dataset.theme = 'classic';
+    document.querySelector('#mission-title').textContent = 'За астероид';
+    document.querySelector('#mission-description').textContent = 'Корабль целится в вашу текущую позицию. Когда он выстрелит, смените курс.';
+    document.querySelector('#mission-difficulty').textContent = 'Уклонение · ' + ESCAPE_SECONDS + ' с';
+    document.querySelector('#flight-label').textContent = 'ЗА АСТЕРОИД';
+    document.querySelector('#dash-control').hidden = true;
+    rallyHud.hidden = true;
+    objective.textContent = 'Уклоняйтесь от выстрелов';
+    objectiveProgress.textContent = 'До первого попадания';
+    missionProgress.hidden = false;
+    missionProgress.max = ESCAPE_SECONDS;
+    return;
+  }
   bestScore.textContent = highScores.get(settings.id);
   document.documentElement.dataset.theme = settings.theme;
+  if (settings.theme === 'voxel') oiiaTrack.pause();
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
   document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
@@ -172,33 +231,58 @@ function updateMissionBriefing() {
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();
 }
 
-missionPicker.addEventListener('change', () => {
-  settings = missions.find(mission => mission.id === missionPicker.value);
-  state = createGame(settings);
+function showReady() {
   mode = 'ready';
   held.clear();
   accumulator = 0;
-  overlayTitle.textContent = 'Готовы к вылету?';
-  overlayTag.textContent = 'ПРЕДПОЛЁТНЫЙ БРИФИНГ';
-  overlayCopy.textContent = settings.description;
-  startButton.textContent = 'Начать полёт';
+  missionPicker.disabled = Boolean(suspendedMission);
+  overlayTitle.textContent = suspendedMission ? 'Вы — астероид' : 'Готовы к вылету?';
+  overlayTag.textContent = suspendedMission ? 'ПОГОНЯ' : 'ПРЕДПОЛЁТНЫЙ БРИФИНГ';
+  overlayCopy.textContent = suspendedMission ? 'Уклоняйтесь от выстрелов ' + ESCAPE_SECONDS + ' секунд. Двигайтесь стрелками или WASD.' : settings.description;
+  startButton.textContent = suspendedMission ? 'Начать' : 'Начать полёт';
   overlay.hidden = false;
   pauseButton.disabled = true;
+  pauseButton.textContent = 'Пауза';
   status.textContent = 'Ожидание старта';
+}
+
+missionPicker.addEventListener('change', () => {
+  settings = missions.find(mission => mission.id === missionPicker.value);
+  state = createGame(settings);
   updateMissionBriefing();
+  showReady();
   updateHud();
+});
+switchButton.addEventListener('click', () => {
+  if (suspendedMission) {
+    const previousMode = suspendedMission.mode;
+    state = suspendedMission.state;
+    suspendedMission = null;
+    updateMissionBriefing();
+    if (previousMode === 'ended') showResult();
+    else if (previousMode === 'ready') showReady();
+    else setPaused(true);
+  } else {
+    suspendedMission = { state, mode };
+    state = createGame({ mode: ESCAPE_MODE });
+    updateMissionBriefing();
+    showReady();
+  }
+  updateHud();
+  if (mode === 'ready') startButton.focus({ preventScroll: true });
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
+const escapeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']);
 window.addEventListener('keydown', event => {
   if (event.target.closest?.('button, select, input, textarea, a')) return;
   if (event.code === 'KeyP' && !event.repeat) {
     event.preventDefault();
     togglePause();
-  } else if (gameKeys.has(event.code) && mode === 'playing') {
+  } else if ((suspendedMission ? escapeKeys : gameKeys).has(event.code) && mode === 'playing') {
     event.preventDefault();
-    held.add(event.code);
+    if (!event.repeat) held.add(event.code);
   }
 });
 window.addEventListener('keyup', event => held.delete(event.code));
@@ -215,7 +299,7 @@ function frame(timestamp) {
       accumulator -= 1 / 60;
     }
   }
-  render(state, mode === 'playing' && input().thrust, settings.theme);
+  render(state, mode === 'playing' && input().thrust, suspendedMission ? 'classic' : settings.theme);
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();
